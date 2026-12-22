@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     const { rows } = await (await getDb()).query<{ data: Signals }>("SELECT data FROM ai_signals WHERE id = 1");
-    return Response.json(rows[0]?.data ?? EMPTY_SIGNALS, { headers: { "Cache-Control": "public, max-age=300, s-maxage=3600" } });
+    return Response.json({ ...EMPTY_SIGNALS, ...rows[0]?.data }, { headers: { "Cache-Control": "public, max-age=300, s-maxage=3600" } });
   } catch {
     return Response.json(EMPTY_SIGNALS, { headers: { "Cache-Control": "no-store" } });
   }

@@ -43,6 +43,13 @@ test("AI가 많이 말한 메뉴는 점수가 오른다. 데이터가 없으면 
   const at = (s: Input["signals"]) => rank({ ...base, signals: s }).list.find((x) => x.menu.id === "burger")!;
   const none = at(EMPTY_SIGNALS), low = at({ ...EMPTY_SIGNALS, total: 6 }), high = at({ ...EMPTY_SIGNALS, total: 6, counts: { burger: 6 } });
   expect(high.score - low.score).toBeCloseTo(25); expect(high.reasons.join()).toContain("AI 6개 중 6개"); expect(none.reasons.join()).not.toContain("AI");
+  const spot = { ...EMPTY_SIGNALS, total: 6, week: "2026-12-20", places: { burger: [{ name: "가나버거", count: 5 }] } };
+  expect(at(spot).reasons).toContain("AI 6개 중 5개가 같은 가게를 꼽음"); // 사먹기
+  const home = rank({ ...base, place: "home", signals: spot }).list.flatMap((x) => x.reasons); expect(home.join()).not.toContain("가게"); // 집에서는 가게가 상관없다
+});
+test("먹은 메뉴는 2주에 걸쳐 점수가 돌아온다", () => {
+  const score = (days: number) => rank({ ...base, meals: [meal(days, "burger")] }).list.find((x) => x.menu.id === "burger")!.score;
+  expect(score(5)).toBeLessThan(score(10)); expect(score(10)).toBeLessThan(score(20));
 });
 test("이미 본 메뉴는 다시 뽑지 않는다", () => {
   const { list } = rank(base); const seen: string[] = [];

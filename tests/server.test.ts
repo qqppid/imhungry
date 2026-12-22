@@ -2,7 +2,8 @@ import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, expect, test } from "vitest";
 import { checkLogin, changePassword, createSession, createUser, limit, resetPassword, userByToken } from "@/lib/server/auth";
 import type { Db } from "@/lib/server/db";
-import { chooseCategories, mentions, toSignals } from "@/lib/server/genrank";
+import { MENUS } from "@/data/menus";
+import { ASKED, chooseCategories, mentions, toSignals } from "@/lib/server/genrank";
 import { SCHEMA } from "@/lib/server/schema-sql";
 import { deleteMeal, readAll, saveMeals, saveProfile, saveRecs, setHealthConsent } from "@/lib/server/store";
 import { mealSchema, usernameSchema } from "@/lib/schema";
@@ -69,12 +70,18 @@ test("입력 검증", () => {
 });
 test("GenRank 답변에서 메뉴를 센다", () => {
   expect(mentions("점심이라면 가볍게", ["라면"])).toBe(false); expect(mentions("뜨끈한 라면 추천", ["라면"])).toBe(true); expect(mentions("순두부 찌개가 좋아요", ["순두부찌개"])).toBe(true);
-  const cats = chooseCategories([
-    { key: "food", name_ko: "음식", level: 1, parent_key: null, questions: 90 }, { key: "ko", name_ko: "한식당", level: 2, parent_key: "food", questions: 5 },
-    { key: "car", name_ko: "자동차", level: 2, parent_key: null, questions: 50 }, { key: "pz", name_ko: "피자 프랜차이즈", level: 2, parent_key: "food", questions: 9 }], undefined);
-  expect(cats.map((c) => c.key)).toEqual(["pz", "ko"]);
-  const res = (model_id: string, response_text: string, status = "ok") => ({ model_id, status, response_text, entities: [{ name: "예시식당" }, { name: "비빔밥" }] });
-  const s = toSignals([{ question: { slug: "a", text: "", categories: ["ko"] }, week_start: "2026-12-20", responses: [res("m1", "비빔밥과 갈비탕"), res("m2", "비빔밥"), res("m3", "비빔밥", "failed")] },
-    { question: { slug: "b", text: "", categories: [] }, week_start: "2026-12-20", responses: [res("m1", "비빔밥")] }], cats);
-  expect(s).toEqual({ week: "2026-12-20", total: 2, counts: { bibimbap: 2, galbitang: 1 }, brands: { 한식: [{ name: "예시식당", count: 2 }] } });
+  const cat = (key: string, name_ko: string, questions: number, parent_key: string | null = null) => ({ key, name_ko, questions, parent_key, level: 1 });
+  const all = [cat("places-dining", "식당", 20), cat("places-dining-korean", "한식당", 3, "places-dining"), cat("services-restaurant-brands", "외식 프랜차이즈", 8), cat("software-health-nutrition", "영양 및 식단 관리 앱", 5), cat("products-food-instant", "라면 및 간편식", 8)];
+  expect(chooseCategories(all, "").map((c) => c.key)).toEqual(["places-dining", "services-restaurant-brands"]);
+  expect(chooseCategories(all, "places-dining-korean").map((c) => c.key)).toEqual(["places-dining-korean"]);
+  expect(chooseCategories(all.slice(1, 2).concat(all.slice(3)), "").map((c) => c.key)).toEqual(["places-dining-korean"]); // 식단 앱과 라면 제품은 식당이 아니다
+  const q = (text: string, ...responses: [string, string, string[], string?][]) => ({ question: { slug: text, text, categories: [] }, week_start: "2026-12-20",
+    responses: responses.map(([model_id, response_text, names, status = "ok"]) => ({ model_id, status, response_text, entities: names.map((name) => ({ name })) })) });
+  const s = toSignals([
+    q("가성비 맛집은?", ["m1", "비빔밥과 갈비탕", ["예시식당"]], ["m2", "비빔밥, 치킨마요", ["예시식당"]], ["m3", "비빔밥", [], "failed"]),
+    q("떡볶이 프랜차이즈 추천해 줘", ["m1", "떡볶이는 가나분식. 김밥도 좋아", ["가나분식 (떡볶이 프랜차이즈)", "캐치테이블"]], ["m2", "떡볶이는 가나분식", ["가나분식", "캐치테이블", "혼자말한집"]]),
+    q("창업하기 좋은 외식 프랜차이즈", ["m9", "피자", ["창업브랜드"]]),
+  ]);
+  expect(s).toEqual({ week: "2026-12-20", total: 2, counts: { bibimbap: 2, galbitang: 1, "chamchi-mayo": 1, gimbap: 1 }, places: { tteokbokki: [{ name: "가나분식", count: 2 }] } });
+  const ids = new Set(MENUS.map((m) => m.id)); expect(ASKED.flatMap(([, x]) => x).filter((id) => !ids.has(id))).toEqual([]);
 });

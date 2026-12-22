@@ -126,7 +126,7 @@ export function Home() {
   const reasons = [
     ["최근 3일과 안 겹치게", w.fresh, "밥, 국물, 면처럼 식사 종류까지 비교해"],
     ["이번 주에 모자란 영양", w.balance, "단백질, 채소, 나트륨을 봐"],
-    ["AI들이 말한 메뉴", w.ai, signals.total ? `AI ${signals.total}개의 답변에서 메뉴 이름을 세어 반영해` : "데이터를 받기 전이라 지금은 나머지 기준으로 나눠서 골라"],
+    ["AI들이 말한 메뉴", w.ai, signals.total ? `AI ${signals.total}개가 꺼낸 메뉴와 똑같이 꼽은 가게를 세어 반영해` : "데이터를 받기 전이라 지금은 나머지 기준으로 나눠서 골라"],
     ["내가 자주 먹는 스타일", w.taste, "기록이 쌓일수록 정확해져"],
     [`${mode} 모드에 맞게`, w.mode, MODE_NOTE[mode]],
   ] as const;

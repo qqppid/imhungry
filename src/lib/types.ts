@@ -38,9 +38,9 @@ export interface Signals {
   counts: Record<string, number>;
   /** 답변을 준 AI 수 */
   total: number;
-  /** 음식 종류 → AI가 말한 브랜드·식당 */
-  brands: Record<string, { name: string; count: number }[]>;
+  /** 메뉴 id → 그 메뉴를 물었을 때 AI 두 개 이상이 말한 가게 */
+  places: Record<string, { name: string; count: number }[]>;
 }
 
 export const EMPTY_PROFILE: Profile = { allergies: [], dislikes: [], mode: "일반", place: "out", area: "", onboarded: false };
-export const EMPTY_SIGNALS: Signals = { week: null, counts: {}, total: 0, brands: {} };
+export const EMPTY_SIGNALS: Signals = { week: null, counts: {}, total: 0, places: {} };

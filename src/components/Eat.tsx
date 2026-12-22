@@ -14,7 +14,7 @@ export function Places({ menu }: { menu: Menu }) {
   const value = area ?? profile.area, spot = value.trim();
   const commit = () => { if (area !== null && spot !== profile.area) updateProfile({ area: spot }); };
   const q = [spot, menu.name].filter(Boolean).join(" ");
-  const brands = signals.brands[menu.cuisine] ?? [];
+  const places = signals.places[menu.id] ?? [];
   return (
     <div className="block">
       <h2>근처에서 먹기</h2>
@@ -25,10 +25,10 @@ export function Places({ menu }: { menu: Menu }) {
         <a className="btn" href={naver(q)} target="_blank" rel="noopener" onClick={commit}>네이버지도에서 찾기<ArrowUpRight size={20} aria-hidden /></a>
       </div>
       <p className="mute small">“{q}” 검색 결과로 연결돼.</p>
-      {brands.length > 0 && <>
-        <h3>AI가 {menu.cuisine}에서 자주 말한 곳</h3>
-        <ul className="chips">{brands.map((b) => <li key={b.name}><a className="chip" href={kakao([spot, b.name].filter(Boolean).join(" "))} target="_blank" rel="noopener">{b.name}<ArrowUpRight size={16} aria-hidden /></a></li>)}</ul>
-        <p className="mute small">{signals.week} 주에 측정한 AI 답변에 나온 이름이야. 이 메뉴를 파는지는 지도에서 확인해줘. <a href="https://www.genrank.com" target="_blank" rel="noopener">Source: GenRank.com</a></p>
+      {places.length > 0 && <>
+        <h3>AI들이 많이 말한 곳</h3>
+        <ul className="chips">{places.map((b) => <li key={b.name}><a className="chip" href={kakao([spot, b.name].filter(Boolean).join(" "))} target="_blank" rel="noopener">{b.name}<span className="mute">AI {b.count}개</span><ArrowUpRight size={16} aria-hidden /></a></li>)}</ul>
+        <p className="mute small">{signals.week} 주에 AI {signals.total}개에게 물은 답을 셌어. 전국 기준이라 네 동네에 있는지는 지도에서 확인해줘. <a href="https://www.genrank.com" target="_blank" rel="noopener">Source: GenRank.com</a></p>
       </>}
       {menu.allergens.length > 0 && <p className="note"><Info size={20} aria-hidden /><span>보통 <b>{menu.allergens.join(", ")}</b> 성분이 들어가. 가게마다 재료가 다르니 알레르기가 있으면 주문 전에 물어봐.</span></p>}
     </div>

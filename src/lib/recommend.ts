@@ -62,8 +62,10 @@ export interface Input {
 /** plain: 기록이나 모드와 상관없는 일반적인 이유뿐일 때 */
 export interface Scored { menu: Menu; score: number; reasons: string[]; plain: boolean }
 
+/** 이 기간 안에 먹은 메뉴는 총점을 깎는다. 방금 먹었으면 절반, 날이 지날수록 회복. AI 점수가 한 주 내내 같아서, 이게 없으면 상위 몇 개만 돌려가며 나온다. */
+export const REST_DAYS = 14;
 /** 매일 달라지는 운 점수. 기록이 없는 사람에게도 날마다 다른 메뉴가 나오게 한다. */
-export const LUCK = 8;
+export const LUCK = 15;
 function luck(seed: string) {
   let h = 2166136261;
   for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
@@ -88,8 +90,13 @@ function context({ meals, today }: Input) {
     byMenu.set(m.id, (byMenu.get(m.id) ?? 0) + 1);
     byCuisine.set(m.cuisine, (byCuisine.get(m.cuisine) ?? 0) + 1);
   }
+  const ago = new Map<string, number>();
+  for (const m of since(REST_DAYS)) {
+    const id = resolve(m)?.id, days = Math.round((Date.parse(today) - Date.parse(m.date)) / 864e5);
+    if (id) ago.set(id, Math.min(days, ago.get(id) ?? days));
+  }
   const names = new Set(meals.filter((m) => m.date >= addDays(today, -1) && m.date <= today).map((m) => resolve(m)?.id));
-  return { last3, bases, need, byMenu, byCuisine, historySize: history.length, justAte: names, recentIds: new Set(last3.map((m) => resolve(m)?.id)) };
+  return { last3, bases, need, byMenu, byCuisine, historySize: history.length, justAte: names, ago };
 }
 
 /** 점수 순으로 정렬한 추천 후보 */
@@ -109,7 +116,7 @@ export function rank(input: Input): { list: Scored[]; relaxed: boolean } {
   }
   const list = pool.map((menu): Scored => {
     const same = c.bases.filter((b) => b === menu.base).length;
-    const fresh = clamp(1 - same / Math.max(2, c.bases.length)) * (c.recentIds.has(menu.id) ? 0.2 : 1);
+    const fresh = clamp(1 - same / Math.max(2, c.bases.length));
     const n = c.need;
     const balance = !n ? menu.veg / 6 + clamp(menu.protein / 40) / 2 : (() => {
       const sum = n.veg + n.protein + n.salt;
@@ -117,10 +124,13 @@ export function rank(input: Input): { list: Scored[]; relaxed: boolean } {
       return (n.veg * (menu.veg / 3) + n.protein * clamp((menu.protein - 10) / 30) + n.salt * clamp((2000 - menu.sodium) / 1200)) / sum;
     })();
     const count = signals.counts[menu.id] ?? 0;
-    const ai = signals.total ? count / signals.total : 0;
+    // 사먹을 땐 AI들이 똑같이 꼽은 가게가 있는 것도 근거로 친다
+    const spot = place === "out" ? signals.places[menu.id]?.[0]?.count ?? 0 : 0;
+    const ai = signals.total ? Math.max(count, spot) / signals.total : 0;
     const taste = c.historySize < 3 ? 0.5 : clamp((c.byMenu.get(menu.id) ?? 0) / 3) * 0.5 + clamp(((c.byCuisine.get(menu.cuisine) ?? 0) / c.historySize) * 2) * 0.5;
     const fit = modeFit[mode](menu);
-    const score = w.fresh * fresh + w.balance * balance + w.ai * ai + w.taste * taste + w.mode * fit + LUCK * luck(input.today + menu.id);
+    const rested = 0.5 + 0.5 * ((c.ago.get(menu.id) ?? REST_DAYS) / REST_DAYS);
+    const score = rested * (w.fresh * fresh + w.balance * balance + w.ai * ai + w.taste * taste + w.mode * fit + LUCK * luck(input.today + menu.id));
 
     const reasons: string[] = [];
     if (mode === "다이어트") reasons.push(`${menu.kcal}kcal로 가벼워`);
@@ -132,7 +142,8 @@ export function rank(input: Input): { list: Scored[]; relaxed: boolean } {
     if (n && n.protein > 0.3 && menu.protein >= 30 && mode !== "프로틴") reasons.push("이번 주 부족했던 단백질 보충");
     if (n && n.salt > 0.4 && menu.sodium <= 1100) reasons.push("요즘보다 덜 짠 메뉴");
     if ((c.byMenu.get(menu.id) ?? 0) >= 2) reasons.push("자주 찾는 메뉴");
-    if (count > 0) reasons.push(`AI ${signals.total}개 중 ${count}개가 언급`);
+    if (spot > count) reasons.push(`AI ${signals.total}개 중 ${spot}개가 같은 가게를 꼽음`);
+    else if (count > 0) reasons.push(`AI ${signals.total}개 중 ${count}개가 언급`);
     const plain = !reasons.length;
     if (plain) reasons.push(menu.veg >= 3 ? "채소가 듬뿍" : menu.protein >= 30 ? `단백질 ${menu.protein}g으로 든든` : menu.recipe && menu.recipe.minutes <= 15 && place === "home" ? `${menu.recipe.minutes}분이면 완성` : "누구나 좋아하는 무난한 선택");
     return { menu, score, reasons: reasons.slice(0, 3), plain };
