@@ -5,7 +5,7 @@ import { KINDS, areaName } from "@/lib/areas";
 import type { Board } from "@/lib/board";
 import { addDays, fromKey } from "@/lib/date";
 import { ro } from "@/lib/ko";
-import { CAPS, CAP_NAME, GR, cellsOf, dayText, each, firstCap, inCap, lunches, noteOf, planMonday, planWeek, rankFor, spareWeek, weekText, type Cand, type Cell } from "@/lib/plan";
+import { CAPS, CAP_NAME, GR, capTier, cellsOf, dayText, each, firstCap, inCap, lunches, noteOf, planMonday, planWeek, rankFor, spareWeek, weekText, type Cand, type Cell } from "@/lib/plan";
 import { calendar, sharePath, shareText } from "@/lib/share";
 import { SITE } from "@/lib/site";
 import { Fresh } from "./Fresh";
@@ -120,12 +120,12 @@ function SwapDialog({ cell, list, cap, onPick, onClose }: { cell: Cell; list: Ca
   const [kind, setKind] = useState("all");
   const [cheap, setCheap] = useState(false);
   const kinds = KINDS.filter((k) => list.some((c) => c.ask.kind === k.key));
-  const inside = list.filter((c) => inCap(c, cap));
-  const shown = list.filter((c) => kind === "all" || c.ask.kind === kind).sort((a, b) => (cheap ? (each(a.dish) ?? 1e9) - (each(b.dish) ?? 1e9) : Number(!inCap(a, cap)) - Number(!inCap(b, cap))));
+  const sorted = [...list].sort((a, b) => capTier(a, cap) - capTier(b, cap)), inside = sorted.filter((c) => capTier(c, cap) < 2);
+  const shown = sorted.filter((c) => kind === "all" || c.ask.kind === kind).sort((a, b) => (cheap ? (each(a.dish) ?? 1e9) - (each(b.dish) ?? 1e9) : 0));
   return (
     <Dialog title={`${cell.day}요일을 뭐로 바꿀까요?`} onClose={onClose}>
       {list.length ? <>
-        <button type="button" className="btn red wide" onClick={() => { const from = (inside.length ? inside : list).slice(0, 8); onPick(from[Math.floor(Math.random() * from.length)]); }}><Dices size={21} aria-hidden />아무거나 골라 줘</button>
+        <button type="button" className="btn red wide" onClick={() => { const from = (inside.length ? inside : sorted).slice(0, 8); onPick(from[Math.floor(Math.random() * from.length)]); }}><Dices size={21} aria-hidden />아무거나 골라 줘</button>
         <div className="chips" role="group" aria-label="거르기">
           {[{ key: "all", name: "전체" }, ...kinds].map((k) => <button key={k.key} type="button" className="chip" aria-pressed={kind === k.key} onClick={() => setKind(k.key)}>{k.name}</button>)}
           <button type="button" className="chip" aria-pressed={cheap} onClick={() => setCheap(!cheap)}>싼 것부터</button>

@@ -156,6 +156,20 @@ describe("값을 잘못 읽기 쉬운 답", () => {
     expect(said("칼국수에 수육을 곁들이고 싶을 때 좋아요.")).toEqual([["칼국수", null, null, null], ["수육", null, null, "side"]]);
     expect(said("유아의자·단체석 · 까르보나라 12,800원")).toEqual([["까르보나라", 12800, null, null]]);
   });
+  test("쉬는 시간, 잰 날인 일요일 시간, 저녁 값을 보고 평일 점심에 닫는다고 하지 않는다", () => {
+    const lunch = (text: string) => { const s = one(text); return s.dinnerOnly ? "저녁만" : s.open && [1, 2, 3, 4, 5].filter((d) => s.open!.includes(d) && !s.closed.includes(d)).join(""); };
+    expect(lunch("칼국수가 있어요. 매주 수요일은 정기휴무입니다. 나머지 요일은 오전 10시 40분부터 오후 8시 20분까지 열고, 오후 2시 40분부터 4시 10분까지는 쉬는 시간이에요.")).toBe("1245");
+    expect(lunch("칼국수가 있어요. 화요일부터 일요일까지는 오전 11시부터 오후 9시 반까지 영업해요.")).toBe("2345");
+    expect(lunch("칼국수가 있어요. 브레이크타임은 14:30~16:40이에요.")).toBeNull();
+    expect(lunch("칼국수가 있어요. 영업: 일요일 11:40~20:50(요일별 상이)")).toBeNull();
+    expect(lunch("칼국수가 있어요. 오늘(일요일) 간다면 오후 4시 반부터 밤 11시까지예요.")).toBeNull();
+    expect(lunch("칼국수가 있어요. 평일·주말 11:20~14:40 / 17:10~21:20")).toBe("12345");
+    expect(lunch("보쌈 정식은 평일 점심 17,300원, 평일 저녁 26,400원이에요.")).toBeNull();
+    expect(lunch("칼국수가 있어요. 디너 17:40~21:10")).toBeNull();
+    expect(lunch("칼국수가 있어요. 월~금 17:20~01:00, 토·일 12:00~01:00")).toBe("");
+    expect(lunch("칼국수가 있어요. 평일은 저녁에만 문을 열어요.")).toBe("저녁만");
+    expect(one("칼국수가 있어요. 월요일은 정기휴무가 아니에요.").closed).toEqual([]);
+  });
   test("저녁에는 무엇과 무엇이 있다고 하면 둘 다 저녁 메뉴다", () => {
     expect(said("덮밥은 14,000원입니다. 저녁에는 낙지전골 42,000원과 아귀찜 48,000원도 있어요.").map((d) => d[3])).toEqual([null, "dinner", "dinner"]);
     expect(said("저녁에는 코스만 있고 점심에는 솥밥이 12,000원, 메밀국수가 9,000원이에요.").slice(-2).map((d) => d[3])).toEqual(["lunch", null]);
@@ -208,6 +222,13 @@ describe("동네 하나의 답변을 모은다", () => {
     expect(b.shops).toHaveLength(1); // 예약 앱과 동네 이름은 가게가 아니다
     expect(s.dishes.map((d) => [d.name.replace(/\s/g, ""), d.price, d.ais.length])).toEqual([["곤드레솥밥", 14000, 2], ["제육정식", 11000, 1]]);
     expect(s.closed).toEqual([1]);
+  });
+  test("평일 점심에 여는 날을 알면 적고, 점심 메뉴가 있는데 닷새 다 닫는다고 하면 믿지 않는다", () => {
+    const closed = (text: string) => buildBoard("seoul-gangnam", [ask("강남 한식 맛집 추천해 줘", "places-dining-korean--seoul-gangnam", ["openai/gpt", `가나식당은 ${text}`, ["가나식당"]])]).shops[0].closed;
+    expect(closed("곤드레솥밥이 14,000원이에요. 매일 11:00~21:00 영업해요.")).toEqual([]);
+    expect(closed("곤드레솥밥이 14,000원이에요.")).toBeUndefined();
+    expect(closed("곤드레솥밥이 14,000원이에요. 매일 17:00~23:00 영업해요.")).toEqual([1, 2, 3, 4, 5]);
+    expect(closed("점심 곤드레솥밥이 14,000원이에요. 매일 17:00~23:00 영업해요.")).toBeUndefined();
   });
   test("지난주에 없던 메뉴만 새 메뉴로 표시한다", () => {
     const old = buildBoard("seoul-gangnam", [{ ...ask("강남 한식 맛집 추천해 줘", "places-dining-korean--seoul-gangnam", ["openai/gpt", "가나식당은 곤드레솥밥이 14,000원이에요.", ["가나식당"]]), week_start: "2026-12-13" }]);

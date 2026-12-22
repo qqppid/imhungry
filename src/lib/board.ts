@@ -175,8 +175,10 @@ export function buildBoard(area: string, results: GrResult[], before?: Board | n
     const dishes = mergeDishes(b.slug, b.said, board.asks[b.ask].kind);
     if (!dishes.length) continue; // 이름만 나오고 메뉴가 없는 가게는 싣지 않는다
     if (old) for (const d of dishes) if (!old.has(d.id)) d.fresh = true;
-    const weekdays = [1, 2, 3, 4, 5].filter((d) => b.closed.includes(d) || (b.open && !b.open.includes(d)) || (b.dinner && !b.open?.some((o) => o >= 1 && o <= 5)));
-    board.shops.push({ slug: b.slug, name: placeName(b.name), ask: b.ask, ais: b.ais.sort((x, y) => x - y), dishes, ...(b.range && { range: b.range }), ...(weekdays.length && { closed: weekdays }) });
+    const week = [1, 2, 3, 4, 5], shut = week.filter((d) => (b.open && !b.open.includes(d)) || (b.dinner && !b.open?.some((o) => o >= 1 && o <= 5)));
+    // 점심 메뉴를 말한 가게가 닷새 내내 점심에 닫는다고 나오면 시간 쪽을 믿지 않는다
+    const wrong = shut.length === 5 && b.said.some((d) => d.when === "lunch"), weekdays = week.filter((d) => b.closed.includes(d) || (!wrong && shut.includes(d)));
+    board.shops.push({ slug: b.slug, name: placeName(b.name), ask: b.ask, ais: b.ais.sort((x, y) => x - y), dishes, ...(b.range && { range: b.range }), ...((weekdays.length || week.every((d) => b.open?.includes(d))) && { closed: weekdays }) });
   }
   board.shops.sort((a, b) => b.ais.length - a.ais.length || b.dishes.filter((d) => d.price).length - a.dishes.filter((d) => d.price).length || a.slug.localeCompare(b.slug));
   return board;

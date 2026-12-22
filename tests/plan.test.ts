@@ -6,7 +6,7 @@ import { addDays, fromKey } from "@/lib/date";
 import { SHARED, buildFound, isLunchPrice, median } from "@/lib/found";
 import { holiday } from "@/lib/holidays";
 import { eun, ro } from "@/lib/ko";
-import { CAPS, NO_WANT, cellsOf, each, exactWeek, firstCap, inCap, lunches, noteOf, planMonday, planWeek, priceText, rankFor, spareWeek, weekText } from "@/lib/plan";
+import { CAPS, NO_WANT, capTier, cellsOf, each, exactWeek, firstCap, inCap, lunches, noteOf, planMonday, planWeek, priceText, rankFor, spareWeek, weekText } from "@/lib/plan";
 import { calendar, readPicks, sharePath, shareText } from "@/lib/share";
 import { result } from "../scripts/mock-answers.mjs";
 
@@ -59,6 +59,11 @@ describe("한 주 식단 짜기", () => {
     const list = [bare("aaaa", "steak"), bare("bbbb", "kalguksu")], first = (cap: number | null, seed: string) => rankFor(MONDAY, list, { ...NO_WANT, cap }, [], seed)[0].id;
     const seeds = Array.from({ length: 30 }, (_, i) => `s${i}`);
     expect(seeds.every((s) => first(15000, s) === "bbbb")).toBe(true); expect(new Set(seeds.map((s) => first(null, s))).size).toBe(2);
+  });
+  test("바꿀 메뉴는 고른 값 안의 것, 값을 모르는 것, 더 비싼 것 순서로 늘어놓는다", () => {
+    const at = (price?: number, per?: string, range?: [number, number]) => ({ ...gangnam[0], dish: { ...gangnam[0].dish, price, per, upto: undefined }, shop: { ...gangnam[0].shop, range } });
+    expect([at(12000), at(26000, "2인"), at(), at(undefined, undefined, [10000, 19000]), at(14000, "소"), at(18000), at(36000, "2인"), at(undefined, undefined, [20000, 29000])].map((c) => capTier(c, 15000))).toEqual([0, 0, 1, 1, 1, 2, 2, 2]);
+    expect(capTier(at(), null)).toBe(0);
   });
   test("쉬는 요일이라고 적힌 가게는 그날 넣지 않는다", () => {
     const shut = gangnam.map((c) => ({ ...c, shop: { ...c.shop, closed: [1, 3] } }));

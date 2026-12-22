@@ -7,7 +7,7 @@ import { AREAS } from "./areas";
  * AI 여섯 곳이 표, 목록, 이어 쓴 문장으로 저마다 다르게 답해서 줄마다 "지금 누구 얘기인가"를 따라간다.
  */
 /** 읽는 규칙을 고치면 하나 올린다. 저장해 둔 답변도 새 규칙으로 다시 받는다. */
-export const RULES = 4;
+export const RULES = 5;
 export interface Named { slug: string; name: string }
 export interface FoundDish {
   name: string; price: number | null; upto: number | null;
@@ -88,7 +88,7 @@ function perOf(before: string, name: string, between: string, after: string): st
 // ── 영업시간과 쉬는 날 ────────────────────────────────────
 const WEEK = "일월화수목금토";
 function daysOf(label: string): number[] {
-  if (/매일|연중/.test(label)) return [0, 1, 2, 3, 4, 5, 6];
+  if (/매일|연중|평일.*주말/.test(label)) return [0, 1, 2, 3, 4, 5, 6];
   if (/평일/.test(label)) return [1, 2, 3, 4, 5];
   if (/주말/.test(label)) return [0, 6];
   const out = new Set<number>(), s = label.replace(/요일|\s/g, "");
@@ -99,25 +99,36 @@ function daysOf(label: string): number[] {
   return [...out];
 }
 const DAY = "[일월화수목금토](?:요일)?";
-const DAYS = `(?:매일|연중무휴|평일|주말|${DAY}(?:\\s?[~\\-–—·,/]\\s?${DAY})*)`;
-const HOURS = new RegExp(`(?:(${DAYS})\\s?:?\\s?)?(\\d{1,2})(?::(\\d{2})|시)\\s?(?:[~\\-–—]|부터)\\s?(\\d{1,2})(?::(\\d{2})|시)`, "g");
-const REST = new RegExp(`(?:매주|매달|매월|첫째|둘째|셋째|넷째|[·,\\s\\d])*(${DAY}(?:\\s?[·,/]\\s?${DAY})*)(?:은|는|에|에는|마다)?\\s?(?:정기\\s?)?(?:휴무|휴일|휴점|쉬|쉰|쉽)`, "g");
+const DAYS = `(?:매일|연중무휴|평일\\s?[·,/]\\s?주말|평일|주말|(?<![가-힣])${DAY}(?:\\s?[~\\-–—·,/]\\s?${DAY})*)`;
+/** "11:30", "오전 11시 30분", "오후 9시 반" */
+const CLOCK = "(오전|오후|낮|저녁|밤|새벽)?\\s?(\\d{1,2})(?::(\\d{2})|시(?:\\s?(\\d{1,2})분|\\s?(반))?)";
+const HOURS = new RegExp(`(?:(${DAYS})(?:은|는|에는|에)?\\s?:?\\s?)?${CLOCK}\\s?(?:[~\\-–—]|부터)\\s?${CLOCK}`, "g");
+const clock = ([half, hour, min, min2, and]: (string | undefined)[]) => (+hour! % 12 === 0 && half === "밤" ? 24 : +hour! < 12 && /오후|저녁|밤/.test(half ?? "") ? +hour! + 12 : +hour!) + (and ? 0.5 : +(min ?? min2 ?? 0) / 60);
+const REST = new RegExp(`(?:매주|매달|매월|첫째|둘째|셋째|넷째|[·,\\s\\d])*(${DAY}(?:\\s?[·,/]\\s?${DAY})*)(?:은|는|에|에는|마다)?\\s?(?:정기\\s?)?(?:휴무|휴일|휴점|쉬|쉰|쉽)(?!\\s?(?:가|는|은|일이|일은|일)?\\s?(?:아니|아닌|없|않))`, "g");
 
-function readHours(line: string, s: FoundShop) {
-  const text = line.replace(/\d{1,2}(?::\d{2}|시)\s?[~\-–—]\s?\d{1,2}(?::\d{2}|시)(?:은|는|이|까지)?\s?브레이크\s?타임/g, "")
-    .replace(/(?:평일\s?|주말\s?)?(?:브레이크\s?타임|라스트\s?오더)[^가-힣\n]*(?:\d{1,2}:\d{2}[^가-힣\n]*)?/g, "");
+function readHours(raw: string, s: FoundShop, line = raw) {
+  const text = raw.replace(new RegExp(`(${DAY})부터\\s?(${DAY})까지`, "g"), "$1~$2").replace(/나머지\s?(?:요일|날)/g, "매일"); // "월요일부터 토요일까지는", "나머지 요일은"
+  // 답은 일요일에 받는다. "오늘(일요일) 방문한다면"이나 "일요일 12:00~21:00"만 보고는 평일에 여는지 알 수 없다.
   let label = "";
-  for (const m of text.matchAll(HOURS)) {
+  if (!/오늘\s?(?:\(|은|방문|가)/.test(line)) for (const m of text.matchAll(HOURS)) {
     label = m[1] ?? label;
-    const from = +m[2] + +(m[3] ?? 0) / 60; let to = +m[4] + +(m[5] ?? 0) / 60;
+    const from = clock(m.slice(2, 7)); let to = clock(m.slice(7, 12));
     if (from > 24 || to > 26) continue;
-    if (to <= from) to += 24;
+    if (to <= from) to += !m[9] && to + 12 > from ? 12 : 24; // "오후 3시부터 5시", "17:00~02:00"
+    const before = text.slice(0, m.index + m[0].search(/\d/)), after = text.slice(m.index + m[0].length);
+    // "오후 3시부터 5시까지는 쉬는 시간". 이름 없이 적혀도 낮에 두세 시간만 여는 식당은 없다.
+    if (from >= 13.5 && to <= 18.5) continue;
+    if (/(?:브레이크|쉬는\s?시간|준비\s?시간)[^.\d]{0,10}$/.test(before) || /^(?:까지)?(?:은|는|이)?\s?(?:브레이크|쉬|준비)/.test(after)) continue;
+    if (+m[3] >= 13 && /(?:저녁|디너)[^.,\d]{0,6}$/.test(before)) continue; // "디너 17:30~21:00"은 점심에 닫는다는 말이 아니다
+    const days = label ? daysOf(label) : [0, 1, 2, 3, 4, 5, 6];
+    if (!days.some((d) => d >= 1 && d <= 5)) continue;
     s.open ??= [];
-    if (from <= 12 && to >= 13) s.open = [...new Set([...s.open, ...(label ? daysOf(label) : [0, 1, 2, 3, 4, 5, 6])])];
+    if (from <= 12 && to >= 13) s.open = [...new Set([...s.open, ...days])];
   }
   for (const m of text.matchAll(REST)) s.closed = [...new Set([...s.closed, ...daysOf(m[1])])];
   if (/정기\s?휴무\s?:?\s?[일월화수목금토]/.test(text)) s.closed = [...new Set([...s.closed, ...daysOf(/정기\s?휴무\s?:?\s?([일월화수목금토](?:요일)?(?:\s?[·,/]\s?[일월화수목금토](?:요일)?)*)/.exec(text)![1])])];
-  if (/저녁\s?(?:위주|에만|영업만|장사)|저녁부터\s?(?:영업|운영)|평일은?\s?저녁/.test(text)) s.dinnerOnly = true;
+  // "평일 저녁 35,000원"은 저녁에만 연다는 말이 아니다
+  if (/저녁\s?(?:위주|영업만|장사)|저녁(?:에만|만)[^.]{0,6}(?:영업|운영|문을|열|여는|엽)|저녁부터\s?(?:영업|운영)|평일(?:은|에는)?\s?저녁(?:만|에만|부터)/.test(text)) s.dinnerOnly = true;
 }
 
 // ── 메뉴 이름 ──────────────────────────────────────────
@@ -325,7 +336,7 @@ export function readAnswer(answer: string, names: Named[]): FoundShop[] {
     const text = kind && !/메뉴/.test(kind[1]) ? all.slice(kind[0].length) : all;
     if (!text.trim()) return;
     const s = of(slug);
-    readHours(text, s);
+    readHours(text, s, line);
     const label = LABEL.exec(text);
     if (label) { const inside = text.slice(label.index + label[0].length); list(slug, text[label.index - 1] === "(" ? inside.split(")")[0] : inside, line); }
     else if (!SKIP.test(text)) readDishes(text, s, false, line);

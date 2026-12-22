@@ -77,6 +77,8 @@ export const inCap = (c: Cand, cap: number | null) => {
   const one = each(c.dish);
   return one !== null ? one <= cap : c.dish.price ? c.dish.per !== "100g" && c.dish.price <= cap : (c.shop.range?.[0] ?? 0) <= cap;
 };
+/** 바꿀 메뉴를 늘어놓는 순서: 고른 값 안이라고 적힌 것(0), 한 사람 값을 모르는 것(1), 더 비싼 것(2) */
+export const capTier = (c: Cand, cap: number | null) => (!inCap(c, cap) ? 2 : cap !== null && each(c.dish) === null ? 1 : 0);
 /** 무엇이 나오는지 알 수 없는 이름. 다른 메뉴가 모자랄 때만 쓴다. */
 const PLAIN = /^(?:점심\s?|런치\s?|한식\s?|중식\s?)?(?:정식|한정식|백반|반상|한상|뷔페|특선|세트|코스|브런치)$/;
 /** 답변에 적힌 값을 모아 보면 대부분 1만 5천 원을 넘는 메뉴. 값이 안 적힌 곳을 싼 식단에 넣지 않으려고 쓴다. */
