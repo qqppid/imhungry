@@ -10,8 +10,8 @@ import { SITE } from "@/lib/site";
 import type { Signals } from "@/lib/types";
 
 const TABS = [["/", "식단표", TrayIcon], ["/towns", "동네별", MapPin], ["/pick", "뽑기", Dices], ["/menu", "메뉴", UtensilsCrossed], ["/log", "기록", CalendarDays]] as const;
-/** 가게, 업종, 리포트처럼 탭에 없는 화면이 어느 탭에 속하는지 */
-const UNDER: Record<string, string> = { area: "/", s: "/", shop: "/towns", kind: "/towns", report: "/log" };
+/** 가게, 업종, 리포트처럼 탭에 없는 화면이 어느 탭에 속하는지. Vercel이 첫 화면을 다시 만들 때는 주소가 /가 아니라 /index로 들어온다. */
+const UNDER: Record<string, string> = { index: "/", area: "/", s: "/", shop: "/towns", kind: "/towns", report: "/log" };
 
 function Frame({ children }: { children: ReactNode }) {
   const path = usePathname(), router = useRouter();
