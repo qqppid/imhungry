@@ -5,7 +5,7 @@ import { KINDS, areaName } from "@/lib/areas";
 import type { Board } from "@/lib/board";
 import { addDays, fromKey } from "@/lib/date";
 import { ro } from "@/lib/ko";
-import { CAPS, CAP_NAME, GR, cellsOf, dayText, firstCap, inCap, lunches, planMonday, planWeek, priceText, rankFor, spareWeek, weekText, type Cand, type Cell } from "@/lib/plan";
+import { CAPS, CAP_NAME, GR, cellsOf, dayText, each, firstCap, inCap, lunches, noteOf, planMonday, planWeek, rankFor, spareWeek, weekText, type Cand, type Cell } from "@/lib/plan";
 import { calendar, sharePath, shareText } from "@/lib/share";
 import { SITE } from "@/lib/site";
 import { Fresh } from "./Fresh";
@@ -121,7 +121,7 @@ function SwapDialog({ cell, list, cap, onPick, onClose }: { cell: Cell; list: Ca
   const [cheap, setCheap] = useState(false);
   const kinds = KINDS.filter((k) => list.some((c) => c.ask.kind === k.key));
   const inside = list.filter((c) => inCap(c, cap));
-  const shown = list.filter((c) => kind === "all" || c.ask.kind === kind).sort((a, b) => (cheap ? (a.dish.price ?? 1e9) - (b.dish.price ?? 1e9) : Number(!inCap(a, cap)) - Number(!inCap(b, cap))));
+  const shown = list.filter((c) => kind === "all" || c.ask.kind === kind).sort((a, b) => (cheap ? (each(a.dish) ?? 1e9) - (each(b.dish) ?? 1e9) : Number(!inCap(a, cap)) - Number(!inCap(b, cap))));
   return (
     <Dialog title={`${cell.day}요일을 뭐로 바꿀까요?`} onClose={onClose}>
       {list.length ? <>
@@ -131,7 +131,7 @@ function SwapDialog({ cell, list, cap, onPick, onClose }: { cell: Cell; list: Ca
           <button type="button" className="chip" aria-pressed={cheap} onClick={() => setCheap(!cheap)}>싼 것부터</button>
         </div>
         <ul className="swap">{shown.slice(0, 40).map((c) => (
-          <li key={c.id}><button type="button" onClick={() => onPick(c)}><Food id={c.menu.id} size={60} /><span><strong>{c.dish.name}</strong>{c.shop.name} · AI {c.ais.length}개</span><b className="num">{priceText(c.dish) || "값 모름"}</b></button></li>))}</ul>
+          <li key={c.id}><button type="button" onClick={() => onPick(c)}><Food id={c.menu.id} size={60} /><span><strong>{c.dish.name}</strong>{c.shop.name} · AI {c.ais.length}개</span><b className="num">{noteOf(c)}</b></button></li>))}</ul>
         <p className="src">출처 GenRank.com {[...new Map(list.map((c) => [c.ask.slug, c])).values()].map((c, i) => <span key={c.ask.slug}>{i > 0 && " · "}<a href={GR.question(c.ask)} target="_blank" rel="noopener">{askName(c.area, c.ask)} 질문</a></span>)} · {dayText(list[0].ask.week)} 주 측정</p>
       </> : <p className="mute">이 날 바꿀 수 있는 다른 메뉴가 없어요. 한 끼 값을 올리거나 못 먹는 것을 줄여 보세요.</p>}
     </Dialog>

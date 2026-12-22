@@ -1,6 +1,6 @@
 import { MENUS, MENU_BY_ID } from "@/data/menus";
 import { areaName } from "@/lib/areas";
-import { won } from "@/lib/plan";
+import { priceText, won } from "@/lib/plan";
 import { loadMenuFound } from "@/lib/server/boards";
 import { listImage } from "@/lib/server/og";
 
@@ -12,5 +12,5 @@ export const revalidate = 86400;
 export const generateStaticParams = () => [];
 export default async function Image({ params }: { params: Promise<{ id: string }> }) {
   const m = MENU_BY_ID.get((await params).id) ?? MENUS[0], f = await loadMenuFound(m.id);
-  return listImage({ lines: m.name.length > 7 ? m.name.split(" ") : [m.name], note: f?.mid ? `중간값 ${won(f.mid)}` : `1인분 약 ${m.kcal}kcal`, rows: (f?.refs ?? []).length >= 4 ? f!.refs.slice(0, 5).map((r) => ({ name: `${areaName(r.area)} ${r.name}`, sub: r.dish, value: won(r.price) })) : [], menu: m.id });
+  return listImage({ lines: m.name.length > 7 ? m.name.split(" ") : [m.name], note: f?.mid ? `중간값 ${won(f.mid)}` : `1인분 약 ${m.kcal}kcal`, rows: (f?.refs ?? []).length >= 4 ? f!.refs.slice(0, 5).map((r) => ({ name: `${areaName(r.area)} ${r.name}`, sub: r.dish, value: priceText(r) })) : [], menu: m.id });
 }

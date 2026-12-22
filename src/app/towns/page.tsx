@@ -47,7 +47,7 @@ export default async function Page() {
 function Facts({ f }: { f: Found }) {
   // 천 원 단위로 묶어 줄기-잎처럼 세운다
   const bands = [...new Set(f.prices.map((p) => Math.floor(p.mid / 1000)))].map((k) => ({ k, list: f.prices.filter((p) => Math.floor(p.mid / 1000) === k) }));
-  const lo = f.prices[0], hi = f.prices.at(-1), top = Math.max(...f.gaps.map((g) => g.high.price), 1), week = `${dayText(f.week)} 주 측정`;
+  const lo = f.prices[0], hi = f.prices.at(-1), top = Math.max(...f.gaps.map((g) => g.high.price), 1), few = f.rare.find((r) => r.shops > 0 && r.shops < 10), week = `${dayText(f.week)} 주 측정`;
   return <>
     {f.prices.length > 1 && <section className="block">
       <h2>점심 한 끼, {areaName(lo.area)} {won(lo.mid)}부터 {areaName(hi!.area)} {won(hi!.mid)}까지</h2>
@@ -78,10 +78,10 @@ function Facts({ f }: { f: Found }) {
         <p className="src"><span className="num">{won(g.low.price)}</span> {g.low.name}(<Ask r={g.low} />) <br /><span className="num">{won(g.high.price)}</span> {g.high.name}(<Ask r={g.high} />)</p></li>)}</ul>
       <p className="src">출처 GenRank.com · {week}</p>
     </section>}
-    {f.never.length > 0 && <section className="block">
-      <h2>한 번도 안 나온 메뉴 {f.never.length}개</h2>
-      <p className="mute">AI 여섯이 동네 {f.areas}곳의 맛집을 답하면서 꺼내지 않은 메뉴예요. 맛집 대신 단골집이나 집에서 먹는 음식일지도 몰라요.</p>
-      <div className="chips">{f.never.map((id) => <Link key={id} className="chip" href={`/menu/${id}`} prefetch={false}>{menuName(id)}</Link>)}</div>
+    {f.rare.length > 0 && f.areas >= 10 && <section className="block">
+      <h2>{few ? `AI가 말한 ${menuName(few.menu)} 가게는 ${few.shops}곳뿐` : "맛집 답변에는 드문 메뉴"}</h2>
+      <p className="mute">흔히 먹는데 한식, 중식, 일식, 양식 맛집을 물었을 때는 드물게 나온 메뉴예요. 답변에 나온 가게 {f.shops.toLocaleString("ko-KR")}곳을 통틀어 센 수예요.</p>
+      <div className="chips">{f.rare.map((r) => <Link key={r.menu} className="chip" href={`/menu/${r.menu}`} prefetch={false}>{menuName(r.menu)}<span className="num mute">{r.shops ? `${r.shops}곳` : "없음"}</span></Link>)}</div>
       <p className="src">출처 GenRank.com <a href={GR.category("places-dining")} target="_blank" rel="noopener">식당 카테고리</a> · {week}</p>
     </section>}
   </>;

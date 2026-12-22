@@ -32,7 +32,8 @@ export const loadShop = cache(async (slug: string): Promise<{ board: Board; shop
   const shop = board?.shops.find((s) => s.slug === slug);
   return board && shop ? { board, shop } : null;
 });
-export const loadFound = cache(() => latest<Found>("found", NATION));
+/** 예전에 저장한 것에는 rare가 없다 */
+export const loadFound = cache(async () => { const f = await latest<Found>("found", NATION); return f && { ...f, rare: f.rare ?? [] }; });
 export const loadMenuFound = cache((id: string) => latest<MenuFound>("menu", id));
 export const loadKind = cache((kind: string) => latest<KindFound>("kind", kind));
 /** 뽑기 점수에만 쓰므로 읽지 못해도 화면은 그대로 보여 준다 */

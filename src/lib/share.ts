@@ -1,6 +1,6 @@
 import { areaName } from "./areas";
 import { addDays, fromKey } from "./date";
-import { GR, dayText, type Cell, type Day } from "./plan";
+import { GR, costText, dayText, type Cell, type Day } from "./plan";
 import { SITE } from "./site";
 
 /** 공유 주소. 고른 메뉴만 들어가고 알레르기나 한 끼 값은 넣지 않는다. */
@@ -16,7 +16,7 @@ const short = (k: string) => { const [, m, d] = k.split("-").map(Number); return
 /** 메신저에 붙여 넣을 글 */
 export const shareText = (area: string, cells: Cell[], url: string, office = "") => [
   `[${office || areaName(area)} 점심 식단표] ${short(cells[0].date)}~${short(cells[4].date)}`,
-  ...cells.map((c) => `${c.day} ${c.off ? `${c.off} 쉼` : c.pick ? `${c.title}${c.pick.dish.price ? ` ${c.note}` : ""} · ${c.pick.shop.name}` : c.title}`),
+  ...cells.map((c) => `${c.day} ${c.off ? `${c.off} 쉼` : c.pick ? `${[c.title, costText(c.pick)].filter(Boolean).join(" ")} · ${c.pick.shop.name}` : c.title}`),
   url,
 ].join("\n");
 
@@ -34,7 +34,7 @@ export function calendar(area: string, name: string, weeks: { cells: Cell[]; wee
     if (!p) return [];
     const d = c.date.replace(/-/g, "");
     return ["BEGIN:VEVENT", `UID:${c.date}-${area}@imhungry.co.kr`, `DTSTAMP:${week.replace(/-/g, "")}T000000Z`, `DTSTART;TZID=Asia/Seoul:${d}T115000`, `DTEND;TZID=Asia/Seoul:${d}T125000`,
-      `SUMMARY:${esc(`${c.title}${p.dish.price ? ` ${c.note}` : ""}, ${p.shop.name}`)}`, `LOCATION:${esc(`${areaName(area)} ${p.shop.name}`)}`,
+      `SUMMARY:${esc(`${[c.title, costText(p)].filter(Boolean).join(" ")}, ${p.shop.name}`)}`, `LOCATION:${esc(`${areaName(area)} ${p.shop.name}`)}`,
       `DESCRIPTION:${esc(`${p.by}: ${p.dish.quote}\n${p.allergens.length ? `알레르기 ${p.allergens.join(", ")}\n` : ""}출처 GenRank.com, ${dayText(p.ask.week)} 주 측정\n${GR.question(p.ask)}\n값과 영업시간은 가기 전에 확인하세요.`)}`,
       `URL:${SITE.url}/area/${area}`, "TRANSP:TRANSPARENT", "END:VEVENT"];
   }));

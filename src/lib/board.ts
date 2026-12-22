@@ -52,6 +52,8 @@ export interface Dish {
   /** 그림, 열량, 알레르기 정보를 빌려 올 등록 메뉴. 식단에 넣지 않는 음식은 null */
   menu: string | null;
   price?: number; upto?: number;
+  /** 한 사람 몫이 아닌 값에 붙는 말: "2인", "소", "100g", "세트" */
+  per?: string;
   /** side: 곁들임으로 소개한 메뉴 */
   when?: "lunch" | "dinner" | "side";
   ais: number[];
@@ -90,6 +92,8 @@ export function shortId(s: string): string {
   return (h >>> 0).toString(36).padStart(7, "0").slice(-6);
 }
 const uniq = <T,>(a: T[]) => [...new Set(a)];
+/** "가나식당 (역삼점)" → "가나식당 역삼점", "다라각(Dara)" → "다라각" */
+const placeName = (name: string) => name.replace(/\s*\(([^)]*)\)?/g, (_, inside: string) => (/^[가-힣\s\d]+점$/.test(inside.trim()) ? ` ${inside.trim()}` : "")).replace(/\s+/g, " ").trim() || name;
 
 type Said = FoundDish & { ai: number };
 /** AI마다 조금씩 다르게 적은 같은 메뉴를 하나로 묶는다 */
@@ -97,13 +101,14 @@ function mergeDishes(shop: string, said: Said[]): Dish[] {
   const groups = new Map<string, Said[]>();
   for (const d of said) { const k = key(d.name); const g = groups.get(k); if (g) g.push(d); else groups.set(k, [d]); }
   const list = [...groups].map(([k, g]) => {
-    const priced = g.filter((d) => d.price !== null);
+    // 한 사람 값을 먼저 쓰고, 없을 때만 "2인"이나 "소"가 붙은 값을 쓴다
+    const all = g.filter((d) => d.price !== null), one = all.filter((d) => !d.per), priced = one.length ? one : all;
     // 값이 AI마다 다르면 많이 나온 쪽, 같으면 비싼 쪽을 적는다. 가서 더 비싸면 곤란하니까.
     const votes = new Map<number, number>();
     for (const d of priced) votes.set(d.price!, (votes.get(d.price!) ?? 0) + 1);
-    const price = [...votes].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0] ?? null;
+    const price = [...votes].sort((a, b) => b[1] - a[1] || (one.length ? b[0] - a[0] : a[0] - b[0]))[0]?.[0] ?? null;
     const best = (priced.length ? priced.filter((d) => d.price === price) : g).sort((a, b) => a.quote.length - b.quote.length)[0];
-    return { k, name: best.name, price, upto: best.upto, when: g.find((d) => d.when)?.when ?? null, ais: uniq(g.map((d) => d.ai)), quote: best.quote, by: best.ai };
+    return { k, name: best.name, price, upto: best.upto, per: best.per, when: g.find((d) => d.when && d.when !== "side")?.when ?? (g.every((d) => d.when === "side") ? "side" : null), ais: uniq(g.map((d) => d.ai)), quote: best.quote, by: best.ai };
   });
   const kept = dropVague(list.map((d) => ({ ...d, name: d.k, label: d.name })));
   for (const gone of list.filter((d) => !kept.some((x) => x.k === d.k))) {
@@ -111,7 +116,7 @@ function mergeDishes(shop: string, said: Said[]): Dish[] {
     if (to) to.ais = uniq([...to.ais, ...gone.ais]);
   }
   return kept.map((d): Dish => ({
-    id: shortId(`${shop}|${d.k}`), name: d.label, menu: baseMenu(d.label) ?? null, ...(d.price !== null && { price: d.price }), ...(d.upto && { upto: d.upto }), ...(d.when && { when: d.when }), ais: d.ais.sort((a, b) => a - b), quote: d.quote, by: d.by,
+    id: shortId(`${shop}|${d.k}`), name: d.label, menu: baseMenu(d.label) ?? null, ...(d.price !== null && { price: d.price }), ...(d.upto && { upto: d.upto }), ...(d.per && { per: d.per }), ...(d.when && { when: d.when }), ais: d.ais.sort((a, b) => a - b), quote: d.quote, by: d.by,
   })).sort((a, b) => Number(!!b.price) - Number(!!a.price) || b.ais.length - a.ais.length).slice(0, 8);
 }
 
@@ -154,7 +159,7 @@ export function buildBoard(area: string, results: GrResult[], before?: Board | n
       }
       if (asked) for (const e of people) {
         const bag = bags.get(e.slug)!;
-        if (!bag.said.some((d) => baseMenu(d.name) === baseMenu(asked))) bag.said.push({ name: asked, price: null, upto: null, when: null, quote: `“${r.question.text}”라고 물었을 때 이 이름을 말함`, ai });
+        if (!bag.said.some((d) => baseMenu(d.name) === baseMenu(asked))) bag.said.push({ name: asked, price: null, upto: null, per: null, when: null, quote: `“${r.question.text}”라고 물었을 때 이 이름을 말함`, ai });
       }
     }
     board.asks[ask].named = named.size;
@@ -166,7 +171,7 @@ export function buildBoard(area: string, results: GrResult[], before?: Board | n
     if (!dishes.length) continue; // 이름만 나오고 메뉴가 없는 가게는 싣지 않는다
     if (old) for (const d of dishes) if (!old.has(d.id)) d.fresh = true;
     const weekdays = [1, 2, 3, 4, 5].filter((d) => b.closed.includes(d) || (b.open && !b.open.includes(d)) || (b.dinner && !b.open?.some((o) => o >= 1 && o <= 5)));
-    board.shops.push({ slug: b.slug, name: b.name, ask: b.ask, ais: b.ais.sort((x, y) => x - y), dishes, ...(b.range && { range: b.range }), ...(weekdays.length && { closed: weekdays }) });
+    board.shops.push({ slug: b.slug, name: placeName(b.name), ask: b.ask, ais: b.ais.sort((x, y) => x - y), dishes, ...(b.range && { range: b.range }), ...(weekdays.length && { closed: weekdays }) });
   }
   board.shops.sort((a, b) => b.ais.length - a.ais.length || b.dishes.filter((d) => d.price).length - a.dishes.filter((d) => d.price).length || a.slug.localeCompare(b.slug));
   return board;

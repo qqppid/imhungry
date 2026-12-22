@@ -3,7 +3,7 @@ import { HEADS, allergyText, baseMenu, numbersOf, wordAllergens } from "@/data/d
 import { MENUS } from "@/data/menus";
 import { NATION, areaOfShop, findAreas } from "@/lib/areas";
 import { aiName, buildBoard, isTown, type GrResult } from "@/lib/board";
-import { readAnswer } from "@/lib/extract";
+import { markPrices, readAnswer } from "@/lib/extract";
 import { GR } from "@/lib/plan";
 import { result } from "../scripts/mock-answers.mjs";
 
@@ -47,9 +47,9 @@ describe("AI마다 다른 답에서 가게, 메뉴, 값을 짝짓는다", () => 
     const r = read(`[강조 표시 시작]성수[강조 표시 끝]에서 자주 언급되는 곳이에요.
 
 식당명 | 지역 | 대표 메뉴 & 가격대 | 영업시간(참고) | 특징
-파하칼국수 | 성수 | 보리된장국수(13,500원), 바지락칼국수(10,000원) | 월~토 11:00~20:00 (일요일 휴무) | 조용함
+파하칼국수 | 성수 | 들깨칼국수(12,700원), 바지락칼국수(9,900원) | 월~토 11:00~20:00 (일요일 휴무) | 조용함
 거너스시 | 성수 | 모둠초밥 18,000원 | 화~일 11:30~21:00 | 바 자리`, "파하칼국수", "거너스시");
-    expect(menu(r["파하칼국수"])).toEqual([["보리된장국수", 13500], ["바지락칼국수", 10000]]);
+    expect(menu(r["파하칼국수"])).toEqual([["들깨칼국수", 12700], ["바지락칼국수", 9900]]);
     expect([...r["파하칼국수"].open!].sort()).toEqual([1, 2, 3, 4, 5, 6]);
     expect([...r["거너스시"].open!].sort()).toEqual([0, 2, 3, 4, 5, 6]);
   });
@@ -94,6 +94,56 @@ describe("AI마다 다른 답에서 가게, 메뉴, 값을 짝짓는다", () => 
   });
 });
 
+describe("값을 잘못 읽기 쉬운 답", () => {
+  const one = (text: string) => read(`가나식당\n가나식당\n${text}`, "가나식당")["가나식당"];
+  /** 이름, 값, 몇 사람 몫인지, 언제 */
+  const said = (text: string) => one(text).dishes.map((d) => [d.name, d.price, d.per, d.when]);
+  test("만과 천을 섞어 적은 값", () => {
+    const cases: [string, string][] = [["1만 4,000원", "14000"], ["1만 2,500원", "12500"], ["1만 500원", "10500"], ["1만 5000원", "15000"], ["만 2천 원", "12000"], ["1만 2천5백 원", "12500"], ["9천 원", "9000"], ["만원", "10000"],
+      ["1~2만 원대", "10000~20000"], ["7~8천 원", "7000~8000"], ["3만5천~5만 원", "35000~50000"], ["18,300~19,400원대", "18300~19400"], ["42,000원부터 68,000원", "42000~68000"], ["1만 원대", "10000~19000"], ["7천 원대", "7000~7900"]];
+    expect(cases.map(([s]) => markPrices(s))).toEqual(cases.map(([, v]) => `⟦${v}⟧`));
+    expect(markPrices("3,000원 할인, 리뷰 1,234개, 만원역")).toBe("3,000원 할인, 리뷰 1,234개, ⟦10000⟧역");
+  });
+  test("몇 사람 몫인지, 어느 크기인지를 값과 함께 읽는다", () => {
+    expect(said("쟁반막국수 2인은 26,000원, 들깨수제비는 9,700원입니다.")).toEqual([["쟁반막국수", 26000, "2인", null], ["들깨수제비", 9700, null, null]]);
+    expect(said("꿔바로우는 소 18,500원, 중 27,500원이고, 2 ~ 3인용 버섯전골은 43,000원입니다.")).toEqual([["꿔바로우", 18500, "소", null], ["버섯전골", 43000, "2~3인", null]]);
+    expect(said("양념석갈비는 100g에 7,300원이고, 아귀찜은 크기에 따라 38,000원부터 62,000원까지입니다.")).toEqual([["양념석갈비", 7300, "100g", null], ["아귀찜", 38000, "크기별", null]]);
+    expect(said("해물칼국수는 2인부터 4인까지 모두 11,500원이고, 떡갈비정식은 2인 이상 15,800원이에요.")).toEqual([["해물칼국수", 11500, null, null], ["떡갈비정식", 15800, null, null]]);
+  });
+  test("여러 메뉴를 묶은 값은 하나의 값으로 읽지 않는다", () => {
+    expect(said("깐풍기+짬뽕 세트(27,600원)가 있어요.")).toEqual([["깐풍기", null, null, null], ["짬뽕 세트", 27600, "세트", null]]);
+    expect(said("돈까스와 우동 세트는 16,400원입니다.").at(-1)).toEqual(["우동 세트", 16400, "세트", null]);
+    expect(said("연어초밥·광어초밥·레몬소바 등 12,000원 메뉴가 있어요.").every((d) => d[1] === null)).toBe(true);
+    expect(said("김치찌개와 계란말이는 11,000원입니다.")).toEqual([["김치찌개", null, null, null]]);
+  });
+  test("만 단위로만 적힌 값은 메뉴가 아니라 가게의 값 수준이다", () => {
+    const s = one("짬뽕·간짜장·탕수육 · 1만~2만원대 · 주차 가능");
+    expect(s.range).toEqual([10000, 20000]); expect(menu(s)).toEqual([["짬뽕", null], ["간짜장", null], ["탕수육", null]]);
+    expect(one("파스타와 뇨끼가 있고 저녁 코스는 5만 원대예요.").range).toBeNull();
+  });
+  test("곁들임, 덧붙이는 값, 어린이 메뉴는 점심으로 고르지 않는다", () => {
+    expect(said("보리밥은 9,000원이고, 청국장은 4,000원에 따로 주문할 수 있어요.")).toEqual([["보리밥", 9000, null, null], ["청국장", 4000, null, "side"]]);
+    expect(said("갈비탕은 14,000원이고, 어린이 돈까스는 7,000원이에요.")).toEqual([["갈비탕", 14000, null, null], ["어린이 돈까스", 7000, null, "side"]]);
+    expect(said("고추짜장은 8,700원이고, 미니 탕수육은 11,300원입니다.")).toEqual([["고추짜장", 8700, null, null], ["미니 탕수육", 11300, null, "side"]]);
+    expect(said("칼국수에 수육을 곁들이고 싶을 때 좋아요.")).toEqual([["칼국수", null, null, null], ["수육", null, null, "side"]]);
+    expect(said("유아의자·단체석 · 까르보나라 12,800원")).toEqual([["까르보나라", 12800, null, null]]);
+  });
+  test("저녁에는 무엇과 무엇이 있다고 하면 둘 다 저녁 메뉴다", () => {
+    expect(said("덮밥은 14,000원입니다. 저녁에는 낙지전골 42,000원과 아귀찜 48,000원도 있어요.").map((d) => d[3])).toEqual([null, "dinner", "dinner"]);
+    expect(said("저녁에는 코스만 있고 점심에는 솥밥이 12,000원, 메밀국수가 9,000원이에요.").slice(-2).map((d) => d[3])).toEqual(["lunch", null]);
+  });
+  test("처음 보는 말이 붙은 이름은 앞뒤가 끊긴 자리에서만 이름으로 본다", () => {
+    expect(said("풍미 정식은 14,000원이고, 큰언덕 물회(15,000원)도 있어요.").map((d) => d[0])).toEqual(["풍미 정식", "큰언덕 물회"]);
+    expect(said("파스타뿐 아니라 뇨끼도 있고, 부담 없이 짜장면을 먹기 좋으며, 다이닝코드 우동 후기가 많아요.").map((d) => d[0])).toEqual(["파스타", "뇨끼", "짜장면", "우동"]);
+    expect(said("7가지 치즈 피자가 있어요.").map((d) => d[0])).toEqual(["치즈 피자"]);
+  });
+  test("값을 적은 메뉴는 그 값이 적힌 문장을 옮긴다", () => {
+    const [d] = one("유린기를 찾는 사람이 많아요. 유린기는 28,000원이고 짬뽕은 9,000원입니다.").dishes;
+    expect([d.name, d.price]).toEqual(["유린기", 28000]); expect(d.quote).toBe("유린기는 28,000원이고 짬뽕은 9,000원입니다.");
+    expect(one("파스타&amp;피자 가게로 봉골레 파스타가 13,000원\\~15,000원이에요.").dishes[0].quote).toBe("파스타&피자 가게로 봉골레 파스타가 13,000원~15,000원이에요.");
+  });
+});
+
 describe("음식 이름 사전", () => {
   test("등록 메뉴로만 이어지고 끝말이 겹치지 않는다", () => {
     const ids = new Set(MENUS.map((m) => m.id)), words = HEADS.map(([w]) => w);
@@ -107,6 +157,8 @@ describe("음식 이름 사전", () => {
   test("이름에 드러난 재료를 알레르기에 더한다", () => {
     expect(wordAllergens("새우볶음밥")).toContain("새우");
     expect(wordAllergens("명란크림우동")).toEqual(expect.arrayContaining(["우유"]));
+    expect(wordAllergens("해물 뚝배기 정식")).toEqual(["새우", "오징어", "조개류"]); expect(wordAllergens("쉬림프 앤초비 오일 파스타")).toEqual(expect.arrayContaining(["새우", "생선", "밀"]));
+    expect([wordAllergens("한우 육회"), wordAllergens("숙성 모둠회 정식")].map((a) => a.includes("생선"))).toEqual([false, true]);
     expect(numbersOf(["밀", "달걀", "참깨"])).toEqual([1, 6]);
     expect(allergyText(["참깨", "밀", "달걀"])).toBe("1.달걀 6.밀 참깨");
   });
@@ -134,6 +186,11 @@ describe("동네 하나의 답변을 모은다", () => {
     const b = buildBoard("seoul-gangnam", [q], old);
     expect(b.shops[0].dishes.map((d) => !!d.fresh)).toEqual([false, true]);
     expect(b.shops[0].dishes[0].id).toBe(old.shops[0].dishes[0].id); // 공유 주소가 다음 주에도 열리려면 같은 메뉴는 같은 id여야 한다
+  });
+  test("한 사람 값과 2인 값이 함께 있으면 한 사람 값을 쓰고, 가게 이름의 괄호를 푼다", () => {
+    const b = buildBoard("seoul-gangnam", [ask("강남 중식 맛집 추천해 줘", "places-dining-chinese--seoul-gangnam",
+      ["openai/gpt", "가나반점은 쟁반짜장이 2인 24,000원이에요.", ["가나반점 (역삼점)"]], ["google/gemini", "가나반점은 쟁반짜장이 13,000원이에요.", ["가나반점 (역삼점)"]], ["naver/ai-tab", "다라각\n탕수육은 소 19,000원입니다.", ["다라각(Dara)"]])]);
+    expect(b.shops.map((s) => [s.name, s.dishes[0].price, s.dishes[0].per])).toEqual([["가나반점 역삼점", 13000, undefined], ["다라각", 19000, "소"]]);
   });
   test("메뉴를 콕 집어 물은 전국 질문은 물은 메뉴를 넣고, 창업 질문은 뺀다", () => {
     const b = buildBoard(NATION, [ask("떡볶이 프랜차이즈 추천해 줘", "restaurant-brands-best-general-4", ["openai/gpt", "가나분식이 유명해요.", ["가나분식"]]), ask("창업하기 좋은 외식 프랜차이즈", "restaurant-brands-best-general-7", ["openai/gpt", "다라피자는 피자가 좋아요.", ["다라피자"]])]);

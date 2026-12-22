@@ -5,6 +5,12 @@ import { GR, dayText, weekText, type Cell } from "@/lib/plan";
 import { Qr } from "./Qr";
 import { Food } from "./ui";
 
+/** 좁은 칸에서 "12,000~18,000원"의 숫자가 잘리지 않게, 줄은 ~ 뒤에서만 바꾼다 */
+function Cost({ text }: { text: string }) {
+  const [from, to] = text.split("~");
+  return to ? <><span className="nb">{from}~</span><wbr /><span className="nb">{to}</span></> : text;
+}
+
 /** 다섯 칸 식판. 윗줄은 월·화·수, 아랫줄은 목·금 */
 export function Tray({ cells, today, value, onPick }: { cells: Cell[]; today: string; value?: string; onPick?: (date: string) => void }) {
   return (
@@ -13,7 +19,7 @@ export function Tray({ cells, today, value, onPick }: { cells: Cell[]; today: st
         const inside = <>
           <em>{c.day}{c.date === today ? <i>오늘</i> : fromKey(c.date).getDay() === 3 && !c.off ? <i className="treat">수다날</i> : null}</em>
           <Food key={c.title} id={c.menu?.id} size={200} eager />
-          <strong>{c.title}</strong><small>{c.note}</small>
+          <strong>{c.title}</strong><small><Cost text={c.note} /></small>
         </>;
         return onPick
           ? <button key={c.date} type="button" className="well" aria-pressed={c.date === value} onClick={() => onPick(c.date)}>{inside}</button>
@@ -37,7 +43,7 @@ export function Paper({ area, cells, office, url }: { area: string; cells: Cell[
             <strong>{c.title}</strong>
             {c.pick ? <>
               <p>{c.pick.shop.name}{c.pick.area !== area && " (전국)"}</p>
-              <p className="num"><b>{c.note}</b>{c.pick.numbers.length > 0 && <span className="nos"> ({c.pick.numbers.join(".")})</span>}</p>
+              <p className="num"><b><Cost text={c.note} /></b>{c.pick.numbers.length > 0 && <span className="nos"> ({c.pick.numbers.join(".")})</span>}</p>
             </> : <p>{c.note}</p>}
           </div>
         </li>))}

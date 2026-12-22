@@ -5,7 +5,7 @@ import { MenuPage } from "@/components/Gallery";
 import { PriceRows, refRow, shopPath } from "@/components/Prices";
 import { MENUS, MENU_BY_ID, type Menu } from "@/data/menus";
 import { areaName } from "@/lib/areas";
-import { GR, dayText, won } from "@/lib/plan";
+import { GR, dayText, priceText, won } from "@/lib/plan";
 import { loadMenuFound } from "@/lib/server/boards";
 import { pageMeta } from "@/lib/site";
 
@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!m) return {};
   const f = await loadMenuFound(m.id), home = m.recipe ? "재료와 조리법" : "재료와 영양 정보";
   if (!f?.refs.length) return pageMeta(`/menu/${m.id}`, m.recipe ? `${m.name} 재료와 조리법` : `${m.name} 재료와 열량`, `${m.name} 1인분 약 ${m.kcal}kcal, 단백질 ${m.protein}g. ${home}, 가까운 식당 찾기.`, { image: null });
-  return pageMeta(`/menu/${m.id}`, `${m.name} 동네별 값`, `${f.mid ? `${m.name} 중간값 ${won(f.mid)}. ` : ""}${f.refs.slice(0, 4).map((r) => `${areaName(r.area)} ${r.name} ${won(r.price)}`).join(", ")}. 1인분 약 ${m.kcal}kcal, ${home}.`, { image: null });
+  return pageMeta(`/menu/${m.id}`, `${m.name} 동네별 값`, `${f.mid ? `${m.name} 중간값 ${won(f.mid)}. ` : ""}${f.refs.slice(0, 4).map((r) => `${areaName(r.area)} ${r.name} ${priceText(r)}`).join(", ")}. 1인분 약 ${m.kcal}kcal, ${home}.`, { image: null });
 }
 export default async function Page({ params }: Props) {
   const m = MENU_BY_ID.get((await params).id);

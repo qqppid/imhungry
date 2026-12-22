@@ -57,6 +57,11 @@ test("새 주가 나오면 다시 받고, 지난주 답변은 지난주 식단�
   const b = await board("seoul-gangnam"); expect(b?.week).toBe("2026-12-27");
   const fresh = b!.shops.flatMap((s) => s.dishes).filter((d) => d.fresh).length; expect(fresh).toBeGreaterThan(0); expect(fresh).toBeLessThan(b!.shops.flatMap((s) => s.dishes).length / 2);
 });
+test("답변 읽는 규칙을 고치면 같은 주 것도 다시 받아 읽는다", async () => {
+  await syncGenRank(db); const n = reads(); await db.query("UPDATE sync_state SET data = data || '{\"rules\": 1}'::jsonb");
+  expect(await syncGenRank(db)).toMatchObject({ state: "done", left: 0, week: "2026-12-20" }); expect(reads()).toBe(n * 2);
+  expect((await syncGenRank(db)).state).toBe("wait"); expect(reads()).toBe(n * 2);
+});
 test("GenRank가 멈춰도 저장한 답변은 남고, 쉬었다가 다시 부른다", async () => {
   await syncGenRank(db); api.fail = true; vi.setSystemTime(new Date("2026-12-28T03:00:00Z"));
   const r = await syncGenRank(db);

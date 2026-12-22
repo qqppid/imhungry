@@ -10,7 +10,7 @@ import { MENU_BY_ID } from "@/data/menus";
 import { NATION, areaName, kindOf } from "@/lib/areas";
 import { atNight, servesLunch } from "@/lib/found";
 import { tie } from "@/lib/ko";
-import { priceText } from "@/lib/plan";
+import { priceText, rangeText } from "@/lib/plan";
 import { loadShop } from "@/lib/server/boards";
 import { pageMeta } from "@/lib/site";
 
@@ -42,7 +42,7 @@ export default async function Page(p: Props) {
       <div className="sheet">
         <div className="two flip">
           <section className="block">
-            <h2>답변에 나온 메뉴</h2>
+            <div><h2>답변에 나온 메뉴</h2>{shop.range && <p className="mute">메뉴를 콕 집지 않고 이 가게를 {rangeText(shop.range)}라고 적은 답변도 있어요.</p>}</div>
             <ul className="said">{shop.dishes.map((d) => {
               const m = d.menu ? MENU_BY_ID.get(d.menu) : undefined, al = m && [...new Set([...m.allergens, ...wordAllergens(d.name)])];
               return <li key={d.id}>

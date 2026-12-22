@@ -8,7 +8,7 @@ export interface Ref {
   /** 가게 */
   shop: string; name: string;
   dish: string; id: string; menu: string;
-  price: number;
+  price: number; upto?: number; per?: string;
   /** 근거가 된 GenRank 질문과 잰 주 */
   ask: string; week: string; hidden?: boolean;
   ai: string; quote: string;
@@ -27,13 +27,15 @@ export interface Found {
   ten: Ref[];
   signatures: Signature[];
   gaps: Gap[];
-  /** 어느 답변에도 나오지 않은 메뉴 id */
-  never: string[];
+  /** 흔한 음식인데 답변에는 드문 메뉴와 나온 가게 수 */
+  rare: { menu: string; shops: number }[];
 }
 /** 업종 하나를 동네끼리 견준 것 */
 export interface KindFound { kind: Kind; week: string; rows: { area: string; ask: string; hidden?: boolean; week: string; shops: number; mid: number | null; best: Ref }[] }
 export interface MenuFound { menu: string; week: string; shops: number; areas: number; mid: number | null; refs: Ref[]; /** 값 없이 나온 곳 */ more: Omit<Ref, "price">[] }
 
+/** 끼니보다 곁들임이나 간식으로 파는 일이 많은 메뉴. 만 원 점심 목록에서 뺀다. */
+export const LIGHT = new Set(["mandu", "dimsum", "chicken-salad"]);
 /** 한 접시 값이 두세 명 몫인 요리. 한 끼 값을 셈할 때 뺀다. */
 export const SHARED = new Set(["tangsuyuk", "kkanpunggi", "bossam", "jjimdak", "dakgalbi", "gamjatang", "chicken", "pizza", "jeongol", "maeuntang", "galbijjim", "galbi", "shabu", "budae-jjigae"]);
 export const median = (list: number[]) => { const a = [...list].sort((x, y) => x - y), h = a.length >> 1; return a.length % 2 ? a[h] : Math.round((a[h - 1] + a[h]) / 200) * 100; };
@@ -43,17 +45,19 @@ export const servesLunch = (s: Pick<Shop, "closed">) => (s.closed?.length ?? 0) 
 export const atNight = (d: Dish, s: Shop) => d.when === "dinner" || !servesLunch(s);
 const toRef = (b: Board, s: Shop, d: Dish): Ref => {
   const ask = b.asks[s.ask];
-  return { area: b.area, shop: s.slug, name: s.name, dish: d.name, id: d.id, menu: d.menu!, price: d.price ?? 0, ask: ask.slug, week: ask.week, ...(ask.hidden && { hidden: true }), ai: b.ais[d.by], quote: d.quote, ...(atNight(d, s) && { night: true }) };
+  return { area: b.area, shop: s.slug, name: s.name, dish: d.name, id: d.id, menu: d.menu!, price: d.price ?? 0, ...(d.upto && { upto: d.upto }), ...(d.per && { per: d.per }), ask: ask.slug, week: ask.week, ...(ask.hidden && { hidden: true }), ai: b.ais[d.by], quote: d.quote, ...(atNight(d, s) && { night: true }) };
 };
-/** 점심 한 끼 값으로 볼 수 있는 메뉴 */
-export const isLunchPrice = (d: Dish, s: Shop) => !!d.menu && !!d.price && d.price >= 3000 && d.price <= 60000 && !atNight(d, s) && d.when !== "side" && !SHARED.has(d.menu);
+/** 점심 한 끼 값으로 볼 수 있는 메뉴. 두 사람 몫이나 100g 값, 폭이 넓은 값은 뺀다. */
+export const isLunchPrice = (d: Dish, s: Shop) => !!d.menu && !!d.price && !d.per && (d.upto ?? 0) <= d.price * 1.3 && d.price >= 3000 && d.price <= 60000 && !atNight(d, s) && d.when !== "side" && !SHARED.has(d.menu);
 
 export function buildFound(boards: Board[]): { found: Found; menus: MenuFound[]; kinds: KindFound[] } {
   const local = boards.filter((b) => b.area !== NATION && b.shops.length);
   const order = new Map(AREAS.map((a, i) => [a.slug, i]));
   local.sort((a, b) => (order.get(a.area) ?? 99) - (order.get(b.area) ?? 99));
   const all = local.flatMap((b) => b.shops.flatMap((s) => s.dishes.filter((d) => d.menu).map((d) => ({ b, s, d }))));
-  const lunch = all.filter((x) => isLunchPrice(x.d, x.s));
+  const single = all.filter((x) => isLunchPrice(x.d, x.s)), usual = new Map(MENUS.map((m) => { const p = single.filter((x) => x.d.menu === m.id).map((x) => x.d.price!); return [m.id, p.length >= 5 ? median(p) : 0]; }));
+  // 같은 메뉴 중간값의 두 배가 넘으면 여럿이 먹는 돌판이나 코스여서 한 끼 값으로 치지 않는다
+  const lunch = single.filter((x) => { const u = usual.get(x.d.menu!); return !u || x.d.price! <= u * 2; });
 
   const prices = local.map((b): AreaPrice | null => {
     const mine = lunch.filter((x) => x.b === b).sort((x, y) => x.d.price! - y.d.price! || y.d.ais.length - x.d.ais.length);
@@ -66,11 +70,11 @@ export function buildFound(boards: Board[]): { found: Found; menus: MenuFound[];
   const everywhere = shopsWith(all), totalShops = new Set(all.map((x) => x.s.slug)).size;
   const signatures = local.map((b): Signature | null => {
     const mine = all.filter((x) => x.b === b), n = new Set(mine.map((x) => x.s.slug)).size;
-    const best = [...shopsWith(mine)].filter(([, s]) => s.size >= 2).map(([menu, s]) => ({ menu, shops: s.size, times: (s.size / n) / (everywhere.get(menu)!.size / totalShops) }))
+    const best = [...shopsWith(mine)].filter(([, s]) => s.size >= 3).map(([menu, s]) => ({ menu, shops: s.size, times: (s.size / n) / (everywhere.get(menu)!.size / totalShops) }))
       .sort((x, y) => y.times * Math.sqrt(y.shops) - x.times * Math.sqrt(x.shops))[0];
     if (!best || best.times < 1.5) return null;
     const x = mine.filter((o) => o.d.menu === best.menu).sort((p, q) => q.d.ais.length - p.d.ais.length || Number(!!q.d.price) - Number(!!p.d.price))[0];
-    return { area: b.area, ...best, times: Math.round(best.times * 10) / 10, ref: toRef(b, x.s, x.d) };
+    return { area: b.area, ...best, times: best.times < 10 ? Math.round(best.times * 10) / 10 : Math.round(best.times), ref: toRef(b, x.s, x.d) };
   }).filter((x): x is Signature => !!x).sort((a, b) => b.times * Math.sqrt(b.shops) - a.times * Math.sqrt(a.shops));
 
   /** 한 가지가 목록을 다 차지하지 않게 번갈아 담는다 */
@@ -80,14 +84,14 @@ export function buildFound(boards: Board[]): { found: Found; menus: MenuFound[];
     return out;
   };
   const menus = MENUS.map((m): MenuFound => {
-    const mine = all.filter((x) => x.d.menu === m.id), priced = mine.filter((x) => x.d.price).sort((x, y) => x.d.price! - y.d.price!);
+    const mine = all.filter((x) => x.d.menu === m.id), priced = mine.filter((x) => x.d.price && x.d.when !== "side").sort((x, y) => Number(!!x.d.per) - Number(!!y.d.per) || x.d.price! - y.d.price!), one = priced.filter((x) => !x.d.per);
     const kr = boards.find((b) => b.area === NATION);
     const chains = kr ? kr.shops.flatMap((s) => s.dishes.filter((d) => d.menu === m.id).map((d) => toRef(kr, s, d))) : [];
     const strip = ({ price: _, ...r }: Ref) => r;
     return {
       menu: m.id, week: [...mine.map((x) => x.b.week), ...chains.map((c) => c.week)].sort().at(-1) ?? "", shops: new Set(mine.map((x) => x.s.slug)).size, areas: new Set(mine.map((x) => x.b.area)).size,
-      mid: priced.length >= 3 ? median(priced.map((x) => x.d.price!)) : null,
-      refs: spread(priced.map((x) => toRef(x.b, x.s, x.d)), 40, (r) => r.area).sort((a, b) => a.price - b.price),
+      mid: one.length >= 3 ? median(one.map((x) => x.d.price!)) : null,
+      refs: spread(priced.map((x) => toRef(x.b, x.s, x.d)), 40, (r) => r.area).sort((a, b) => Number(!!a.per) - Number(!!b.per) || a.price - b.price),
       more: spread([...mine.filter((x) => !x.d.price).sort((x, y) => y.d.ais.length - x.d.ais.length).map((x) => strip(toRef(x.b, x.s, x.d))), ...chains.map(strip)], 24, (r) => r.area),
     };
   });
@@ -114,8 +118,9 @@ export function buildFound(boards: Board[]): { found: Found; menus: MenuFound[];
       week: weeks.at(-1) ?? "", measured: local.map((b) => b.measured).sort().at(-1) ?? "",
       areas: local.length, asks: asks.length, answers: asks.reduce((n, a) => n + a.ais, 0), shops: totalShops, dishes: all.length, priced: all.filter((x) => x.d.price).length,
       prices, signatures, gaps: gaps.slice(0, 12),
-      ten: spread(lunch.filter((x) => x.d.price! <= 10000).sort((x, y) => x.d.price! - y.d.price! || y.d.ais.length - x.d.ais.length).map((x) => toRef(x.b, x.s, x.d)), 60, (r) => r.menu),
-      never: menus.filter((m) => !m.refs.length && !m.more.length).map((m) => m.menu),
+      ten: spread(lunch.filter((x) => (x.d.upto ?? x.d.price!) <= 10000 && !LIGHT.has(x.d.menu!)).sort((x, y) => x.d.price! - y.d.price! || y.d.ais.length - x.d.ais.length).map((x) => toRef(x.b, x.s, x.d)), 60, (r) => r.menu),
+      // 한식·중식·일식·양식을 물은 답변이라 아시안과 가벼운 한 끼는 드문 게 당연하다
+      rare: MENUS.filter((m) => m.cuisine !== "아시안" && m.cuisine !== "가벼운 한 끼").map((m) => ({ menu: m.id, shops: menus.find((x) => x.menu === m.id)!.shops })).sort((a, b) => a.shops - b.shops).slice(0, 9),
     },
   };
 }

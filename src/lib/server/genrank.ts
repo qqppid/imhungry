@@ -3,6 +3,7 @@ import { MENUS } from "@/data/menus";
 import { AREAS, KINDS, NATION, questionSlug } from "@/lib/areas";
 import { NOT_PLACE, buildBoard, type Board, type GrResult } from "@/lib/board";
 import { addDays, measureDay } from "@/lib/date";
+import { RULES } from "@/lib/extract";
 import { buildFound } from "@/lib/found";
 import { seoulToday } from "@/lib/plan";
 import type { Signals } from "@/lib/types";
@@ -118,12 +119,14 @@ export interface SyncState {
   places: Record<string, string[]>;
   /** 한 번에 물을 질문 수. 답이 늦으면 줄인다. */
   size: number;
+  /** 이 답변을 읽은 규칙 */
+  rules: number;
   tried: string | null;
   /** 이때까지는 다시 부르지 않는다 */
   wait: string | null;
   error: string | null;
 }
-const FRESH: SyncState = { nation: null, region: null, left: [], places: {}, size: 40, tried: null, wait: null, error: null };
+const FRESH: SyncState = { nation: null, region: null, left: [], places: {}, size: 40, rules: 0, tried: null, wait: null, error: null };
 export interface SyncResult { state: "done" | "partial" | "busy" | "wait"; week: string | null; left: number; error: string | null; saved: number; next: string | null }
 
 export async function readSync(db: Db): Promise<SyncState & { busy: boolean }> {
@@ -203,13 +206,14 @@ export async function syncGenRank(db: Db, { budget = 45_000, force = false, firs
   await db.query("INSERT INTO sync_state (id) VALUES (1) ON CONFLICT DO NOTHING");
   const now = await readSync(db);
   const out = (state: SyncResult["state"], s: SyncState, saved = 0): SyncResult => ({ state, week: s.region ?? s.nation, left: s.left.length, error: s.error, saved, next: s.wait });
-  if (!force && now.wait && Date.parse(now.wait) > Date.now()) return out(now.busy ? "busy" : "wait", now);
+  if (!force && now.rules === RULES && now.wait && Date.parse(now.wait) > Date.now()) return out(now.busy ? "busy" : "wait", now);
   const { rows } = await db.query<{ data: Partial<SyncState> }>("UPDATE sync_state SET locked_until = now() + interval '90 seconds' WHERE id = 1 AND (locked_until IS NULL OR locked_until < now()) RETURNING data");
   if (!rows.length) return out("busy", now);
 
   const { busy: _, ...start } = now, s: SyncState = { ...start, ...rows[0].data, tried: new Date().toISOString(), error: null };
   let saved = 0;
   quota.left = Infinity; // 지난번에 본 값은 날이 바뀌면 틀리다
+  if (s.rules !== RULES) Object.assign(s, { rules: RULES, nation: null, region: null }); // 원문은 저장하지 않으니 같은 주라도 다시 받아 읽는다
   try {
     const nation = await newest("national");
     if (nation && nation !== s.nation) { await syncNation(db, end); s.nation = nation; saved++; await store(db, s); }

@@ -6,7 +6,7 @@ import { addDays, fromKey } from "@/lib/date";
 import { SHARED, buildFound, isLunchPrice, median } from "@/lib/found";
 import { holiday } from "@/lib/holidays";
 import { eun, ro } from "@/lib/ko";
-import { CAPS, NO_WANT, cellsOf, exactWeek, firstCap, lunches, planMonday, planWeek, spareWeek, weekText } from "@/lib/plan";
+import { CAPS, NO_WANT, cellsOf, each, exactWeek, firstCap, inCap, lunches, noteOf, planMonday, planWeek, priceText, spareWeek, weekText } from "@/lib/plan";
 import { calendar, readPicks, sharePath, shareText } from "@/lib/share";
 import { result } from "../scripts/mock-answers.mjs";
 
@@ -45,6 +45,14 @@ describe("한 주 식단 짜기", () => {
     for (const d of planWeek(MONDAY, gangnam, { ...NO_WANT, cap: 15000 }, "x")) expect(d.pick!.dish.price ?? 0).toBeLessThanOrEqual(15000);
     const few = gangnam.filter((c) => c.dish.price && c.dish.price > 12000);
     expect(planWeek(MONDAY, few, { ...NO_WANT, cap: 10000 }, "x").every((d) => d.pick)).toBe(true);
+  });
+  test("2인 값은 나눠서, 폭이 있는 값은 비싼 쪽으로, 값이 없으면 가게 값으로 한 끼 값을 가늠한다", () => {
+    const base = gangnam.find((c) => c.dish.price)!, with_ = (dish: object, shop: object = {}) => ({ ...base, dish: { ...base.dish, price: undefined, upto: undefined, per: undefined, ...dish }, shop: { ...base.shop, range: undefined, ...shop } });
+    const list = [with_({ price: 30000, per: "2인" }), with_({ price: 12000, upto: 20000 }), with_({ price: 14000, per: "소" }), with_({ price: 6000, per: "100g" }), with_({}), with_({}, { range: [20000, 30000] }), with_({}, { range: [10000, 19000] })];
+    expect(list.map((c) => each(c.dish))).toEqual([15000, 20000, null, null, null, null, null]);
+    expect(list.map((c) => inCap(c, 15000))).toEqual([true, false, true, false, true, false, true]); expect(list.every((c) => inCap(c, null))).toBe(true);
+    expect(list.map(noteOf)).toEqual(["2인 30,000원", "12,000~20,000원", "소 14,000원", "100g 6,000원", "값 모름", "2만~3만 원대", "1만 원대"]);
+    expect([priceText({ price: 8000, per: "크기별" }), priceText({ price: 7000, upto: 7900 }), noteOf(with_({}, { range: [12000, 12000] }))]).toEqual(["8,000원부터", "7,000원대", "1인 12,000원"]);
   });
   test("쉬는 요일이라고 적힌 가게는 그날 넣지 않는다", () => {
     const shut = gangnam.map((c) => ({ ...c, shop: { ...c.shop, closed: [1, 3] } }));
@@ -125,6 +133,7 @@ describe("동네끼리 견주기", () => {
     expect(found.prices.some((p) => p.area === NATION)).toBe(false);
     const { dish, shop } = gangnam.find((c) => c.dish.price && isLunchPrice(c.dish, c.shop))!;
     expect([dish, { ...dish, menu: "tangsuyuk" }, { ...dish, when: "dinner" as const }, { ...dish, price: undefined }].map((d) => isLunchPrice(d, shop))).toEqual([true, false, false, false]);
+    expect([{ ...dish, per: "2인" }, { ...dish, upto: dish.price! * 2 }].map((d) => isLunchPrice(d, shop))).toEqual([false, false]);
     expect([[1], [1, 2, 3, 4, 5]].map((closed) => isLunchPrice(dish, { ...shop, closed }))).toEqual([true, false]);
     for (const g of found.gaps) { expect(SHARED.has(g.menu)).toBe(false); expect(g.low.price).toBeLessThanOrEqual(g.mid); expect(g.high.price).toBeGreaterThanOrEqual(g.mid); }
     expect(found.prices.map((p) => p.mid)).toEqual(found.prices.map((p) => p.mid).sort((a, b) => a - b));
@@ -132,6 +141,9 @@ describe("동네끼리 견주기", () => {
   test("만 원 아래 점심은 만 원을 넘지 않고 메뉴가 골고루 나온다", () => {
     expect(found.ten.every((r) => r.price <= 10000 && !r.night)).toBe(true);
     const first = found.ten.slice(0, 6).map((r) => r.menu); expect(new Set(first).size).toBe(first.length);
+  });
+  test("흔하지만 답변에 드문 메뉴는 적게 나온 것부터이고, 묻지 않은 갈래는 뺀다", () => {
+    expect(found.rare.map((r) => r.shops)).toEqual(found.rare.map((r) => r.shops).sort((a, b) => a - b)); expect(found.rare.some((r) => ["pad-thai", "poke"].includes(r.menu))).toBe(false);
   });
   test("중간값", () => { expect([median([9000, 11000, 30000]), median([9000, 11000]), median([9500, 10000])]).toEqual([11000, 10000, 9800]); });
 });

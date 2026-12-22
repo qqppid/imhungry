@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AREAS, AREA_BY_SLUG, areaName, kindOf } from "@/lib/areas";
-import { GR, dayText, lunches, seoulToday, weekText } from "@/lib/plan";
+import { GR, costText, dayText, lunches, seoulToday, weekText } from "@/lib/plan";
 import { loadArea, plainWeek } from "@/lib/server/weeks";
 import { pageMeta } from "@/lib/site";
 import { PriceRows, rowsOf } from "./Prices";
@@ -10,7 +10,7 @@ import { Week } from "./Week";
 
 export async function areaMeta(area: string): Promise<Metadata> {
   const { cells } = await plainWeek(area), name = areaName(area);
-  const menu = cells.map((c) => `${c.day} ${c.off ? `${c.off} 쉼` : `${c.title}${c.pick ? `(${c.pick.shop.name}${c.pick.dish.price ? ` ${c.note}` : ""})` : ""}`}`).join(", ");
+  const menu = cells.map((c) => `${c.day} ${c.off ? `${c.off} 쉼` : `${c.title}${c.pick ? `(${[c.pick.shop.name, costText(c.pick)].filter(Boolean).join(" ")})` : ""}`}`).join(", ");
   const title = `${name} 점심 식단표 ${weekText(cells)}`;
   return pageMeta(`/area/${area}`, title, `구내식당 없는 회사의 ${name} 점심. ${menu}.`, { image: null });
 }
