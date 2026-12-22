@@ -96,8 +96,13 @@ const uniq = <T,>(a: T[]) => [...new Set(a)];
 const placeName = (name: string) => name.replace(/\s*\(([^)]*)\)?/g, (_, inside: string) => (/^[가-힣\s\d]+점$/.test(inside.trim()) ? ` ${inside.trim()}` : "")).replace(/\s+/g, " ").trim() || name;
 
 type Said = FoundDish & { ai: number };
+/** 그림과 알레르기를 가져올 등록 메뉴. 일식집의 "회정식"이나 "정식"은 무엇이 나오는지 몰라서 백반으로 치지 않는다. */
+function menuOf(name: string, kind: Kind | null): string | null {
+  const id = baseMenu(name) ?? null;
+  return id === "baekban" && kind !== "korean" && !/가정식|백반|집밥|한정식|한식/.test(name) ? null : id;
+}
 /** AI마다 조금씩 다르게 적은 같은 메뉴를 하나로 묶는다 */
-function mergeDishes(shop: string, said: Said[]): Dish[] {
+function mergeDishes(shop: string, said: Said[], kind: Kind | null): Dish[] {
   const groups = new Map<string, Said[]>();
   for (const d of said) { const k = key(d.name); const g = groups.get(k); if (g) g.push(d); else groups.set(k, [d]); }
   const list = [...groups].map(([k, g]) => {
@@ -116,7 +121,7 @@ function mergeDishes(shop: string, said: Said[]): Dish[] {
     if (to) to.ais = uniq([...to.ais, ...gone.ais]);
   }
   return kept.map((d): Dish => ({
-    id: shortId(`${shop}|${d.k}`), name: d.label, menu: baseMenu(d.label) ?? null, ...(d.price !== null && { price: d.price }), ...(d.upto && { upto: d.upto }), ...(d.per && { per: d.per }), ...(d.when && { when: d.when }), ais: d.ais.sort((a, b) => a - b), quote: d.quote, by: d.by,
+    id: shortId(`${shop}|${d.k}`), name: d.label, menu: menuOf(d.label, kind), ...(d.price !== null && { price: d.price }), ...(d.upto && { upto: d.upto }), ...(d.per && { per: d.per }), ...(d.when && { when: d.when }), ais: d.ais.sort((a, b) => a - b), quote: d.quote, by: d.by,
   })).sort((a, b) => Number(!!b.price) - Number(!!a.price) || b.ais.length - a.ais.length).slice(0, 8);
 }
 
@@ -167,7 +172,7 @@ export function buildBoard(area: string, results: GrResult[], before?: Board | n
 
   const old = before && before.week < board.week ? new Set(before.shops.flatMap((s) => s.dishes.map((d) => d.id))) : null;
   for (const b of bags.values()) {
-    const dishes = mergeDishes(b.slug, b.said);
+    const dishes = mergeDishes(b.slug, b.said, board.asks[b.ask].kind);
     if (!dishes.length) continue; // 이름만 나오고 메뉴가 없는 가게는 싣지 않는다
     if (old) for (const d of dishes) if (!old.has(d.id)) d.fresh = true;
     const weekdays = [1, 2, 3, 4, 5].filter((d) => b.closed.includes(d) || (b.open && !b.open.includes(d)) || (b.dinner && !b.open?.some((o) => o >= 1 && o <= 5)));

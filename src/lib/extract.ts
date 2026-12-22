@@ -7,7 +7,7 @@ import { AREAS } from "./areas";
  * AI 여섯 곳이 표, 목록, 이어 쓴 문장으로 저마다 다르게 답해서 줄마다 "지금 누구 얘기인가"를 따라간다.
  */
 /** 읽는 규칙을 고치면 하나 올린다. 저장해 둔 답변도 새 규칙으로 다시 받는다. */
-export const RULES = 2;
+export const RULES = 3;
 export interface Named { slug: string; name: string }
 export interface FoundDish {
   name: string; price: number | null; upto: number | null;
@@ -74,13 +74,15 @@ function perOf(before: string, name: string, between: string, after: string): st
   if (/(?:어린이|키즈|유아)(?!\s?(?:의자|동반|식기|룸|존|놀이))/.test(before + name + between)) return "어린이";
   if (/100\s?g/.test(between)) return "100g";
   const people = /(\d)(?:\s?[~\-–]\s?(\d))?\s?인(?!\s?(?:이상|부터|분부터|까지))/;
-  const m = people.exec(between) ?? people.exec(/[^,.·]{0,18}$/.exec(before)![0]) ?? /^\s?[(/]\s?(\d)(?:\s?[~\-–]\s?(\d))?\s?인(?!\s?(?:이상|부터))/.exec(after);
+  // 값 뒤에 붙은 "(2인)"이나 "으로, 2인 메뉴"도 몇 사람 몫인지 말한 것이다
+  const m = people.exec(between) ?? people.exec(/[^,.·]{0,18}$/.exec(before)![0]) ?? /^\s?[(/]\s?(\d)(?:\s?[~\-–]\s?(\d))?\s?인(?!\s?(?:이상|부터))/.exec(after) ?? /^(?:으로|이며|이라|이고|인)?,?\s?(?:둘 다\s|모두\s)?(\d)(?:\s?[~\-–]\s?(\d))?\s?인(?:분|용)?\s?(?:메뉴|기준|분량)/.exec(after);
   if (m && +(m[2] ?? m[1]) >= 2) return m[2] ? `${m[1]}~${m[2]}인` : `${m[1]}인`;
   const size = /(?:^|[\s(,/])(특대|소|중|대)(?:자|짜|\s?사이즈)?\)?\s?(?:는|은|가|이|기준)?\s?$/.exec(between);
   if (size) return size[1];
   if (/크기|사이즈/.test(between)) return "크기별";
+  if (/^(?:으로|이라|이며|이고|이어서|이니)?,?\s?(?:여럿이|여러\s?(?:명|사람)|둘이|셋이)/.test(after)) return "여럿";
   // "깐풍기+짬뽕 27,600원", "돈까스와 우동 세트는 16,400원"은 뒤엣것 하나의 값이 아니다
-  return /\+\s?$/.test(before) || /세트/.test(between) || (/(?:와|과)\s$/.test(before) && /세트/.test(name)) ? "세트" : null;
+  return /\+\s?$/.test(before) || /세트/.test(between) || (/(?:와\s|과\s|&\s?)$/.test(before) && /세트/.test(name)) ? "세트" : null;
 }
 
 // ── 영업시간과 쉬는 날 ────────────────────────────────────
@@ -211,35 +213,54 @@ function quoteOf(line: string, name: string, price: number | null): string {
 
 /** 한 가게를 말한 글에서 메뉴와 값을 짝짓는다. listed: "대표 메뉴:"나 표의 메뉴 칸처럼 이름만 늘어놓은 글 */
 function readDishes(raw: string, s: FoundShop, listed: boolean, line = raw) {
-  const text = markPrices(raw);
+  const text = markPrices(raw).replace(/(?<![가-힣])(두|세|네)\s?(?:명(?=이|은|의|기준|분|[\s,.)]|$)|사람)/g, (_, n: string) => `${"두세네".indexOf(n) + 2}인`);
   // "장어·고등어 등 솥밥"의 앞말은 메뉴가 아니라 재료다
   const body = text.replace(/((?:[가-힣]{2,}\s?[·,]\s?)+[가-힣]{2,})\s?등\s(?=[가-힣]+)/g, (all, list: string) => (list.split(/[·,]/).every((x) => headOf(x.trim())) ? all : " ".repeat(all.length)));
   const hits = dishesIn(body);
   let rest = body;
+  // "A와 B는 각각 12,400원과 8,600원", "A와 B는 각각 9,900원"
+  const own = new Map<number, [price: number | null, after: string]>();
+  for (const m of body.matchAll(/(?:각각|(?<=\s)각)\s?(⟦\d+⟧(?:\s?(?:,|·|\/|과|와|및)\s?⟦\d+⟧)*)/g)) {
+    const values = [...m[1].matchAll(/\d+/g)].map((x) => +x[0]), run: number[] = [];
+    let until = m.index;
+    for (let i = hits.length - 1; i >= 0; i--) {
+      if (hits[i].end > until) continue;
+      const gap = body.slice(hits[i].end, until);
+      if (!(run.length ? /^\s?(?:과|와|,|·|및|\/)\s?(?:[가-힣\d]*[^와과\s]\s)?$/ : /^[은는이가도을를]?\s?$/).test(gap)) break;
+      run.unshift(i); until = hits[i].at;
+    }
+    // 모르는 이름이 앞에 섞였을 수 있어 뒤에서부터 짝짓고, 값이 모자라면 비워 둔다
+    const skip = values.length - run.length, after = body.slice(m.index + m[0].length);
+    run.forEach((i, k) => own.set(i, [values.length === 1 ? values[0] : skip < 0 ? null : values[k + skip], after]));
+    rest = rest.replace(m[0], "");
+  }
   hits.forEach((h, i) => {
     const next = hits[i + 1]?.at ?? body.length;
     const gap = body.slice(h.end, next), token = TOKEN.exec(gap), from = Math.max(body.lastIndexOf(". ", h.at), body.lastIndexOf(", ", h.at), hits[i - 1]?.end ?? 0);
     let price: number | null = null, upto: number | null = null, per: string | null = null, between = "";
-    // "불고기를 곁들인 메뉴", "매운탕도 5,000원에 추가할 수"
+    // "불고기를 곁들인 메뉴", "군만두도 4,500원에 추가할 수"
     const beside = /^(?:을|를|도)?\s?(?:함께\s?)?(?:곁들|추가|더하)/.test(gap);
-    let side = beside || /^(?:초?미니|한입|맛보기)(?=\s|[가-힣]{2})/.test(h.name) || /^\s?초?미니\s?⟦/.test(gap);
-    if (token && !beside) {
+    let side = beside || /^(?:초?미니|한입|맛보기)(?=\s|[가-힣]{2})/.test(h.name) || /^\s?\(?초?미니\)?\s?⟦/.test(gap);
+    const sentence = body.slice(body.lastIndexOf(". ", h.at) + 1, h.at), led = /⟦(\d+)⟧\s?짜리\s(?:[가-힣]{1,6}\s)?$/.exec(sentence), listedPrice = own.get(i);
+    // "한 리뷰에서는 …원"은 누가 언제 낸 값인지 몰라서 메뉴 값으로 쓰지 않는다
+    const hearsay = /(?<![가-힣])(?:한|어느|일부|어떤)\s?(?:리뷰|후기|방문자|손님)(?:에서는|에서|에\s?따르면|는|은)\s/.test(sentence);
+    if (hearsay) rest = token ? rest.replace(token[0], "") : rest;
+    else if (led) price = +led[1]; // "7,400원짜리 새우튀김덮밥"
+    else if (listedPrice) { price = listedPrice[0]; per = perOf("", h.name, "", listedPrice[1]); }
+    else if (token && !beside) {
       between = gap.slice(0, token.index);
       // 값은 같은 문장 안, 이름 가까이에 있을 때만 이 메뉴 것으로 본다
-      if (!/[.!?]\s/.test(between) && between.replace(/[\s()]/g, "").length <= 16 && !notIts(between)) {
-        const lo = +token[1], hi = token[2] ? +token[2] : null, after = gap.slice(token.index + token[0].length);
+      const after = gap.slice(token.index + token[0].length);
+      if (!/[.!?]\s/.test(between) && between.replace(/[\s()]/g, "").length <= 16 && !notIts(between) && !/^\s?짜리/.test(after)) {
+        const lo = +token[1], hi = token[2] ? +token[2] : null;
         if (!loosely(lo, hi)) { rest = rest.replace(token[0], ""); price = lo; upto = hi; per = perOf(body.slice(from, h.at), h.name, between, after); side ||= /^(?:에|씩|으로)?\s?(?:추가|따로|더\s)/.test(after); }
       }
-    } else if (/^\s?(?:과|와)\s?[가-힣]{0,6}\s?$/.test(gap) && hits[i + 1]) {
-      // "A와 B는 각각 23,000원"
-      const both = /^[^.⟦]{0,8}각각\s?⟦(\d+)⟧/.exec(body.slice(hits[i + 1].end));
-      if (both) price = +both[1];
     }
     if (price !== null && (price < 3000 || price > 500_000)) price = upto = null;
     if (VAGUE.test(h.name) && price === null && !listed) return;
     if (h.menu === null && price === null && !listed) return;
     const kid = per === "어린이";
-    s.dishes.push({ name: kid && !/어린이|키즈|유아/.test(h.name) ? `어린이 ${h.name}` : h.name, price, upto, per: kid || price === null ? null : per, when: side || kid ? "side" : timeOf(body.slice(body.lastIndexOf(". ", h.at) + 1, h.at), body.slice(from, h.end), between), quote: quoteOf(line, h.name, price) });
+    s.dishes.push({ name: kid && !/어린이|키즈|유아/.test(h.name) ? `어린이 ${h.name}` : h.name, price, upto, per: kid || price === null ? null : per, when: side || kid ? "side" : timeOf(sentence, body.slice(from, h.end), between), quote: quoteOf(line, h.name, price) });
   });
   for (const m of rest.matchAll(new RegExp(TOKEN, "g"))) {
     const lo = +m[1], hi = +(m[2] ?? m[1]), before = rest.slice(0, m.index).split(/[.·|]/).at(-1)!;

@@ -36,6 +36,8 @@ export interface MenuFound { menu: string; week: string; shops: number; areas: n
 
 /** 끼니보다 곁들임이나 간식으로 파는 일이 많은 메뉴. 만 원 점심 목록에서 뺀다. */
 export const LIGHT = new Set(["mandu", "dimsum", "chicken-salad"]);
+/** 혼자 먹는 값도 있고 여럿이 나눠 먹는 값도 있는 이름. 흔한 값보다 꽤 비싸면 여럿 몫으로 본다. */
+const PLATE = /쟁반|돌판|철판|돌짜장|돌짬뽕|짬뽕탕|산더미|점보/;
 /** 한 접시 값이 두세 명 몫인 요리. 한 끼 값을 셈할 때 뺀다. */
 export const SHARED = new Set(["tangsuyuk", "kkanpunggi", "bossam", "jjimdak", "dakgalbi", "gamjatang", "chicken", "pizza", "jeongol", "maeuntang", "galbijjim", "galbi", "shabu", "budae-jjigae"]);
 export const median = (list: number[]) => { const a = [...list].sort((x, y) => x - y), h = a.length >> 1; return a.length % 2 ? a[h] : Math.round((a[h - 1] + a[h]) / 200) * 100; };
@@ -56,13 +58,14 @@ export function buildFound(boards: Board[]): { found: Found; menus: MenuFound[];
   local.sort((a, b) => (order.get(a.area) ?? 99) - (order.get(b.area) ?? 99));
   const all = local.flatMap((b) => b.shops.flatMap((s) => s.dishes.filter((d) => d.menu).map((d) => ({ b, s, d }))));
   const single = all.filter((x) => isLunchPrice(x.d, x.s)), usual = new Map(MENUS.map((m) => { const p = single.filter((x) => x.d.menu === m.id).map((x) => x.d.price!); return [m.id, p.length >= 5 ? median(p) : 0]; }));
-  // 같은 메뉴 중간값의 두 배가 넘으면 여럿이 먹는 돌판이나 코스여서 한 끼 값으로 치지 않는다
-  const lunch = single.filter((x) => { const u = usual.get(x.d.menu!); return !u || x.d.price! <= u * 2; });
+  // 같은 메뉴 중간값의 두 배가 넘으면 여럿이 먹는 접시나 코스여서 한 끼 값으로 치지 않는다
+  const lunch = single.filter((x) => { const u = usual.get(x.d.menu!); return !u || x.d.price! <= u * (PLATE.test(x.d.name) ? 1.4 : 2); });
 
   const prices = local.map((b): AreaPrice | null => {
     const mine = lunch.filter((x) => x.b === b).sort((x, y) => x.d.price! - y.d.price! || y.d.ais.length - x.d.ais.length);
     if (mine.length < 5) return null; // 다섯 개도 안 되면 동네 값이라고 부르기 어렵다
-    return { area: b.area, n: mine.length, mid: median(mine.map((x) => x.d.price!)), low: toRef(b, mine[0].s, mine[0].d), ten: mine.filter((x) => x.d.price! <= 10000).length };
+    const first = mine.find((x) => !LIGHT.has(x.d.menu!)) ?? mine[0];
+    return { area: b.area, n: mine.length, mid: median(mine.map((x) => x.d.price!)), low: toRef(b, first.s, first.d), ten: mine.filter((x) => x.d.price! <= 10000).length };
   }).filter((x): x is AreaPrice => !!x).sort((a, b) => a.mid - b.mid || b.n - a.n);
 
   // 가게 비율로 견줘서, 그 동네에서 유독 자주 나온 메뉴를 찾는다

@@ -58,7 +58,7 @@ export function lunches(boards: (Board | null | undefined)[]): Cand[] {
     if (b!.area === NATION && !b!.asks[shop.ask].slug.startsWith("restaurant-brands")) return [];
     if (!menu || atNight(dish, shop) || dish.when === "side") return [];
     const allergens = [...new Set([...menu.allergens, ...wordAllergens(dish.name)])];
-    return [{ id: dish.id, area: b!.area, dish, shop, ask: b!.asks[shop.ask], menu, allergens, numbers: numbersOf(allergens), shared: SHARED.has(menu.id) || /인$|^특?[소중대]$/.test(dish.per ?? ""), ais: dish.ais.map((i) => b!.ais[i]), by: b!.ais[dish.by] }];
+    return [{ id: dish.id, area: b!.area, dish, shop, ask: b!.asks[shop.ask], menu, allergens, numbers: numbersOf(allergens), shared: SHARED.has(menu.id) || /인$|^특?[소중대]$|^여럿$/.test(dish.per ?? ""), ais: dish.ais.map((i) => b!.ais[i]), by: b!.ais[dish.by] }];
   })));
 }
 
@@ -79,6 +79,8 @@ export const inCap = (c: Cand, cap: number | null) => {
 };
 /** 무엇이 나오는지 알 수 없는 이름. 다른 메뉴가 모자랄 때만 쓴다. */
 const PLAIN = /^(?:점심\s?|런치\s?|한식\s?|중식\s?)?(?:정식|한정식|백반|반상|한상|뷔페|특선|세트|코스|브런치)$/;
+/** 답변에 적힌 값을 모아 보면 대부분 1만 5천 원을 넘는 메뉴. 값이 안 적힌 곳을 싼 식단에 넣지 않으려고 쓴다. */
+const PRICEY = new Set(["steak", "unadon", "kaisendon", "sushi", "gejang", "galbijjim", "samgyetang", "lasagna", "risotto", "pizza"]);
 const opens = (c: Cand, date: string) => !c.shop.closed?.includes(fromKey(date).getDay());
 
 /** 그날 고를 수 있는 메뉴를 좋은 순서로. others는 같은 주 다른 날에 이미 넣은 것 */
@@ -92,6 +94,7 @@ export function rankFor(date: string, cands: Cand[], want: Want, others: Cand[],
     if (c.dish.name.length > 13) s -= 0.7;
     if (PLAIN.test(c.dish.name) || LIGHT.has(c.menu.id)) s -= 2.5;
     if (want.recent.includes(c.menu.id)) s -= 3;
+    if (want.cap && want.cap <= 15000 && !c.dish.price && !c.shop.range && PRICEY.has(c.menu.id)) s -= 3;
     s -= near.filter((o) => o.menu.base === c.menu.base).length * 1.1 + near.filter((o) => o.ask.kind === c.ask.kind).length * 1.3 + near.filter((o) => o.menu.cuisine === c.menu.cuisine).length * 0.6;
     return s;
   };
@@ -158,7 +161,7 @@ export const cellsOf = (days: Day[], spare: Menu[] = [], none = ["고를 메뉴 
 
 export const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
 /** "13,500원", "12,000~20,000원", "2인 30,000원", "소 19,000원". 값이 없으면 빈 글 */
-export const priceText = (d: Pick<Dish, "price" | "upto" | "per">) => (!d.price ? "" : `${d.per && d.per !== "크기별" ? `${d.per} ` : ""}${d.upto === d.price + 900 ? `${won(d.price)}대` : d.upto ? `${d.price.toLocaleString("ko-KR")}~${won(d.upto)}` : won(d.price)}${d.per === "크기별" && !d.upto ? "부터" : ""}`);
+export const priceText = (d: Pick<Dish, "price" | "upto" | "per">) => (!d.price ? "" : `${d.per && !["크기별", "여럿"].includes(d.per) ? `${d.per} ` : ""}${d.upto === d.price + 900 ? `${won(d.price)}대` : d.upto ? `${d.price.toLocaleString("ko-KR")}~${won(d.upto)}` : won(d.price)}${d.per === "크기별" && !d.upto ? "부터" : ""}`);
 const man = (n: number) => (n % 10000 ? won(n) : `${n / 10000}만 원`);
 /** 가게에 붙은 값: "1만~2만 원대", "1만 원대", "1인 12,000원" */
 export const rangeText = ([lo, hi]: [number, number]) => (hi === lo + 9000 && lo % 10000 === 0 ? `${lo / 10000}만 원대` : lo % 10000 || hi % 10000 ? `1인 ${lo === hi ? won(lo) : `${lo.toLocaleString("ko-KR")}~${won(hi)}`}` : lo === hi ? `1인 ${man(lo)}` : `${lo / 10000}만~${hi / 10000}만 원대`);

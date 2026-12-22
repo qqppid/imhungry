@@ -6,7 +6,7 @@ import { addDays, fromKey } from "@/lib/date";
 import { SHARED, buildFound, isLunchPrice, median } from "@/lib/found";
 import { holiday } from "@/lib/holidays";
 import { eun, ro } from "@/lib/ko";
-import { CAPS, NO_WANT, cellsOf, each, exactWeek, firstCap, inCap, lunches, noteOf, planMonday, planWeek, priceText, spareWeek, weekText } from "@/lib/plan";
+import { CAPS, NO_WANT, cellsOf, each, exactWeek, firstCap, inCap, lunches, noteOf, planMonday, planWeek, priceText, rankFor, spareWeek, weekText } from "@/lib/plan";
 import { calendar, readPicks, sharePath, shareText } from "@/lib/share";
 import { result } from "../scripts/mock-answers.mjs";
 
@@ -52,7 +52,13 @@ describe("한 주 식단 짜기", () => {
     expect(list.map((c) => each(c.dish))).toEqual([15000, 20000, null, null, null, null, null]);
     expect(list.map((c) => inCap(c, 15000))).toEqual([true, false, true, false, true, false, true]); expect(list.every((c) => inCap(c, null))).toBe(true);
     expect(list.map(noteOf)).toEqual(["2인 30,000원", "12,000~20,000원", "소 14,000원", "100g 6,000원", "값 모름", "2만~3만 원대", "1만 원대"]);
-    expect([priceText({ price: 8000, per: "크기별" }), priceText({ price: 7000, upto: 7900 }), noteOf(with_({}, { range: [12000, 12000] }))]).toEqual(["8,000원부터", "7,000원대", "1인 12,000원"]);
+    expect([priceText({ price: 8000, per: "크기별" }), priceText({ price: 7000, upto: 7900 }), priceText({ price: 36500, per: "여럿" }), noteOf(with_({}, { range: [12000, 12000] }))]).toEqual(["8,000원부터", "7,000원대", "36,500원", "1인 12,000원"]);
+  });
+  test("싸게 고른 식단에는 값이 안 적힌 비싼 메뉴를 앞세우지 않는다", () => {
+    const base = gangnam.find((c) => c.menu.id === "jajangmyeon") ?? gangnam[0], bare = (id: string, menu: string) => ({ ...base, id, menu: { ...base.menu, id: menu }, dish: { ...base.dish, id, name: menu, price: undefined, upto: undefined, per: undefined }, shop: { ...base.shop, slug: id, range: undefined } });
+    const list = [bare("aaaa", "steak"), bare("bbbb", "kalguksu")], first = (cap: number | null, seed: string) => rankFor(MONDAY, list, { ...NO_WANT, cap }, [], seed)[0].id;
+    const seeds = Array.from({ length: 30 }, (_, i) => `s${i}`);
+    expect(seeds.every((s) => first(15000, s) === "bbbb")).toBe(true); expect(new Set(seeds.map((s) => first(null, s))).size).toBe(2);
   });
   test("쉬는 요일이라고 적힌 가게는 그날 넣지 않는다", () => {
     const shut = gangnam.map((c) => ({ ...c, shop: { ...c.shop, closed: [1, 3] } }));
