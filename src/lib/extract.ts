@@ -7,7 +7,7 @@ import { AREAS } from "./areas";
  * AI 여섯 곳이 표, 목록, 이어 쓴 문장으로 저마다 다르게 답해서 줄마다 "지금 누구 얘기인가"를 따라간다.
  */
 /** 읽는 규칙을 고치면 하나 올린다. 저장해 둔 답변도 새 규칙으로 다시 받는다. */
-export const RULES = 3;
+export const RULES = 4;
 export interface Named { slug: string; name: string }
 export interface FoundDish {
   name: string; price: number | null; upto: number | null;
@@ -234,13 +234,16 @@ function readDishes(raw: string, s: FoundShop, listed: boolean, line = raw) {
     run.forEach((i, k) => own.set(i, [values.length === 1 ? values[0] : skip < 0 ? null : values[k + skip], after]));
     rest = rest.replace(m[0], "");
   }
+  let added = false;
   hits.forEach((h, i) => {
-    const next = hits[i + 1]?.at ?? body.length;
+    const next = hits[i + 1]?.at ?? body.length, last = hits[i - 1], link = last ? body.slice(last.end, h.at) : "";
+    // "추가 두부·만두 각 3,000원"
+    added = /(?:^|[\s,(·])추가\s$/.test(body.slice(0, h.at)) || (added && /^\s?[·,/]\s?$/.test(link));
     const gap = body.slice(h.end, next), token = TOKEN.exec(gap), from = Math.max(body.lastIndexOf(". ", h.at), body.lastIndexOf(", ", h.at), hits[i - 1]?.end ?? 0);
     let price: number | null = null, upto: number | null = null, per: string | null = null, between = "";
     // "불고기를 곁들인 메뉴", "군만두도 4,500원에 추가할 수"
     const beside = /^(?:을|를|도)?\s?(?:함께\s?)?(?:곁들|추가|더하)/.test(gap);
-    let side = beside || /^(?:초?미니|한입|맛보기)(?=\s|[가-힣]{2})/.test(h.name) || /^\s?\(?초?미니\)?\s?⟦/.test(gap);
+    let side = added || beside || /^(?:초?미니|한입|맛보기)(?=\s|[가-힣]{2})/.test(h.name) || /^\s?\(?초?미니\)?\s?⟦/.test(gap);
     const sentence = body.slice(body.lastIndexOf(". ", h.at) + 1, h.at), led = /⟦(\d+)⟧\s?짜리\s(?:[가-힣]{1,6}\s)?$/.exec(sentence), listedPrice = own.get(i);
     // "한 리뷰에서는 …원"은 누가 언제 낸 값인지 몰라서 메뉴 값으로 쓰지 않는다
     const hearsay = /(?<![가-힣])(?:한|어느|일부|어떤)\s?(?:리뷰|후기|방문자|손님)(?:에서는|에서|에\s?따르면|는|은)\s/.test(sentence);
@@ -253,9 +256,18 @@ function readDishes(raw: string, s: FoundShop, listed: boolean, line = raw) {
       const after = gap.slice(token.index + token[0].length);
       if (!/[.!?]\s/.test(between) && between.replace(/[\s()]/g, "").length <= 16 && !notIts(between) && !/^\s?짜리/.test(after)) {
         const lo = +token[1], hi = token[2] ? +token[2] : null;
-        if (!loosely(lo, hi)) { rest = rest.replace(token[0], ""); price = lo; upto = hi; per = perOf(body.slice(from, h.at), h.name, between, after); side ||= /^(?:에|씩|으로)?\s?(?:추가|따로|더\s)/.test(after); }
+        if (!loosely(lo, hi)) {
+          // "만둣국과 녹두전은 14,300원", "김밥과 우동 조합이 9,200원"은 둘을 합친 값이다
+          const both = !!last && (/조합/.test(between) || (/^(?:와|과)\s(?:[가-힣]+\s)?$/.test(link) && /^(?:은|는|이|가)\s?$/.test(between)));
+          rest = rest.replace(token[0], ""); price = lo; upto = hi;
+          per = perOf(body.slice(both ? Math.max(0, last.at - 8) : from, h.at), h.name, between, after) ?? (both ? "세트" : null);
+          side ||= /^(?:에|씩|으로)?\s?(?:추가|따로|더\s)/.test(after);
+        }
       }
     }
+    // "둘이서 나눠 먹을 메뉴로는 만두전골이 …"
+    const crowd = /(여럿이|여러\s?(?:명|사람)이|둘이|셋이)서?\s(?:함께\s|같이\s)?(?:나눠\s?)?먹[^.⟦]{0,24}$/.exec(sentence)?.[1];
+    if (crowd && (!per || per === "세트")) per = crowd === "둘이" ? "2인" : crowd === "셋이" ? "3인" : "여럿";
     if (price !== null && (price < 3000 || price > 500_000)) price = upto = null;
     if (VAGUE.test(h.name) && price === null && !listed) return;
     if (h.menu === null && price === null && !listed) return;
