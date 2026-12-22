@@ -41,7 +41,7 @@ function Frame({ children }: { children: ReactNode }) {
       <main className={clear ? "under" : ""}>{children}</main>
       <footer className="foot">
         <nav aria-label="안내"><Link href="/about">서비스 소개</Link><Link href="/demo">체험하기</Link><Link href="/about#rules">이용수칙</Link><Link href="/terms">이용약관</Link><Link href="/privacy"><b>개인정보 처리방침</b></Link></nav>
-        <p>AI 언급 데이터 <a href="https://www.genrank.com" target="_blank" rel="noopener">Source: GenRank.com</a><br />made by {SITE.maker} · blog : <a href={SITE.blog} target="_blank" rel="noopener">{SITE.blog}</a></p>
+        <p>AI 언급 데이터 <a href="https://www.genrank.com" target="_blank" rel="noopener">출처: GenRank.com</a><br />made by {SITE.maker} · blog : <a href={SITE.blog} target="_blank" rel="noopener">{SITE.blog}</a></p>
       </footer>
       <nav className="tabs" aria-label="주요 화면">{TABS.map(([href, name, Icon]) => <Link key={href} href={href} aria-current={on(href) && "page"}><Icon size={24} aria-hidden />{name}</Link>)}</nav>
       <div role="status" aria-live="polite">{toast && (

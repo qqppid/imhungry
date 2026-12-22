@@ -21,7 +21,7 @@ export default function About() {
     <h2>AI 언급 데이터</h2>
     <p>GenRank는 여러 AI에 한국어로 질문하고 답변을 매주 기록하는 서비스예요. 아임헝그리는 식당과 프랜차이즈 질문의 답변에서 메뉴별로 몇 개의 AI가 언급했는지 집계해요. 질문에 이미 포함된 메뉴는 집계에서 제외해요.</p>
     <p>“떡볶이 프랜차이즈 추천해 줘”처럼 특정 메뉴를 묻는 질문은 AI 2개 이상이 언급한 가게를 보여주고, 외식·배달을 선택하면 점수에도 반영해요. 데이터가 없는 주에는 AI 점수를 제외하고 계산해요.</p>
-    <p>집계 방식과 점수는 아임헝그리의 자체 기준이며 GenRank의 공식 순위가 아니에요. <a href="https://www.genrank.com" target="_blank" rel="noopener">Source: GenRank.com</a></p>
+    <p>집계 방식과 점수는 아임헝그리의 자체 기준이며 GenRank의 공식 순위가 아니에요. <a href="https://www.genrank.com" target="_blank" rel="noopener">출처: GenRank.com</a></p>
     <h2>유의사항</h2>
     <ul><li>영양 정보와 재료는 1인분 추정치예요.</li><li>알레르기는 일반적인 재료를 기준으로 확인해요. 매장과 제품마다 다를 수 있으니 먹기 전에 확인하세요.</li><li>조리법과 음식 그림의 초안은 AI 코딩 도구 Claude Code로 만들었어요.</li><li>의료·영양 상담을 대신하지 않아요.</li></ul>
     <h2 id="rules">이용수칙</h2>

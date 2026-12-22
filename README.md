@@ -146,7 +146,7 @@ public/food/        생성된 음식 그림
 
 세는 방법과 점수는 아임헝그리가 정한 것이며 GenRank의 공식 순위가 아닙니다. 답변 원문은 저장하지 않고 집계만 남깁니다. 키가 없거나 데이터가 아직 없으면 AI 점수를 빼고 추천하며, 화면에도 숫자를 지어내지 않습니다.
 
-Source: [GenRank.com](https://www.genrank.com)
+출처: [GenRank.com](https://www.genrank.com)
 
 ## 보안과 개인정보
 

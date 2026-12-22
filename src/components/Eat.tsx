@@ -28,7 +28,7 @@ export function Places({ menu }: { menu: Menu }) {
       {places.length > 0 && <>
         <h3>AI가 많이 언급한 곳</h3>
         <ul className="chips">{places.map((b) => <li key={b.name}><a className="chip" href={kakao([spot, b.name].filter(Boolean).join(" "))} target="_blank" rel="noopener">{b.name}<span className="mute">AI {b.count}개</span><ArrowUpRight size={16} aria-hidden /></a></li>)}</ul>
-        <p className="mute small">{signals.week} 주 AI {signals.total}개 답변 집계. 전국 기준이라 가까운 지점은 지도에서 확인하세요. <a href="https://www.genrank.com" target="_blank" rel="noopener">Source: GenRank.com</a></p>
+        <p className="mute small">{signals.week} 주 AI {signals.total}개 답변 집계. 전국 기준이라 가까운 지점은 지도에서 확인하세요. <a href="https://www.genrank.com" target="_blank" rel="noopener">출처: GenRank.com</a></p>
       </>}
       {menu.allergens.length > 0 && <p className="note"><Info size={20} aria-hidden /><span>알레르기 유발 재료: <b>{menu.allergens.join(", ")}</b><br />매장마다 다를 수 있으니 주문 전에 확인하세요.</span></p>}
     </div>
