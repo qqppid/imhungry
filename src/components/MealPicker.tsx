@@ -26,10 +26,10 @@ export function MealPicker({ onPick, id = "meal" }: { onPick: (name: string, men
     <div className="block">
       <form className="pickrow" onSubmit={(e) => { e.preventDefault(); if (text) done(text, matchMenu(text)?.id ?? null); }}>
         <input id={id} className="input" value={q} onChange={(e) => setQ(e.target.value)} maxLength={30} placeholder="예: 김치볶음밥" aria-label="먹은 음식 이름" autoComplete="off" enterKeyHint="done" />
-        <button className="btn dark" disabled={!text}>적기</button>
+        <button className="btn dark" disabled={!text}>추가</button>
       </form>
       {found.length ? <div className="sugg">{found.map((m) => <button key={m.id} type="button" onClick={() => done(m.name, m.id)}><Food id={m.id} size={74} />{m.name}</button>)}</div>
-        : <p className="mute small">목록에 없는 음식이야. 그대로 적으면 이름만 기록돼.</p>}
+        : <p className="mute small">목록에 없는 음식이에요. 이름만 기록돼요.</p>}
     </div>
   );
 }
@@ -39,7 +39,7 @@ export function MealDialog({ date, slot, onClose, instead }: { date: string; slo
   const [s, setS] = useState<Slot>(slot ?? "점심");
   const d = fromKey(date);
   return (
-    <Dialog title={`${d.getMonth() + 1}월 ${d.getDate()}일에 뭐 먹었어?`} onClose={onClose}>
+    <Dialog title={`${d.getMonth() + 1}월 ${d.getDate()}일 식사 추가`} onClose={onClose}>
       <Seg label="끼니" className="light" value={s} onChange={setS} options={SLOTS.map((x) => [x, x] as const)} />
       <MealPicker onPick={(name, menuId) => {
         if (instead) removeMeal(instead);

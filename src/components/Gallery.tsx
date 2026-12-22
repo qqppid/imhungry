@@ -21,19 +21,19 @@ export function Gallery() {
   const list = MENUS.filter((m) => (!c || m.cuisine === c) && (!home || m.recipe) && (!k || [m.name, ...m.aliases, ...m.ingredients.map((i) => i.name)].some((n) => flat(n).includes(k))));
   return (
     <>
-      <div className="band"><h1>메뉴 {MENUS.length}가지</h1></div>
+      <div className="band"><h1>전체 메뉴 <small>{MENUS.length}</small></h1></div>
       <div className="sheet stack" style={{ gap: 32 }}>
         <div className="block">
-          <input id="q" type="search" className="input" aria-label="메뉴나 재료 찾기" placeholder="메뉴나 재료 이름, 예: 두부" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input id="q" type="search" className="input" aria-label="메뉴 검색" placeholder="메뉴 또는 재료 검색" value={q} onChange={(e) => setQ(e.target.value)} />
           <div className="chips" role="group" aria-label="종류"><button type="button" className="chip" aria-pressed={!c} onClick={() => setC(null)}>전체</button>{CUISINES.map((x) => <button key={x} type="button" className="chip" aria-pressed={c === x} onClick={() => setC(x)}>{x}</button>)}
-            <button type="button" className="chip" aria-pressed={home} onClick={() => setHome(!home)}>조리법 있는 것만</button></div>
+            <button type="button" className="chip" aria-pressed={home} onClick={() => setHome(!home)}>조리법 있음</button></div>
           <p className="mute small" role="status">{list.length}개</p>
         </div>
         {list.length ? <div className="menus">{list.map((m) => {
           const no = isBlocked(m, profile), n = signals.counts[m.id];
           return <Link key={m.id} href={`/menu/${m.id}`} className={no ? "blocked" : ""}><Food id={m.id} size={220} /><strong>{m.name}</strong>
-            <span className={no ? "no" : ""}>{no ? "못 먹는 재료가 들어 있어" : `${m.kcal}kcal · 단백질 ${m.protein}g`}</span>{n && !no ? <span>AI {signals.total}개 중 {n}개가 언급</span> : null}</Link>;
-        })}</div> : <div className="empty"><Food id={null} size={128} /><p>“{q}”에 맞는 메뉴가 없어.</p><button type="button" className="btn" onClick={() => { setQ(""); setC(null); setHome(false); }}>전체 보기</button></div>}
+            <span className={no ? "no" : ""}>{no ? "제외한 재료 포함" : `${m.kcal}kcal · 단백질 ${m.protein}g`}</span>{n && !no ? <span>AI {signals.total}개 중 {n}개 언급</span> : null}</Link>;
+        })}</div> : <div className="empty"><Food id={null} size={128} /><p>“{q}” 검색 결과가 없어요.</p><button type="button" className="btn" onClick={() => { setQ(""); setC(null); setHome(false); }}>전체 보기</button></div>}
       </div>
     </>
   );
@@ -49,21 +49,21 @@ export function MenuPage({ menu }: { menu: Menu }) {
       <section className="result">
         <div className="plate"><Food id={menu.id} size={520} eager alt={`${menu.name} 그림`} /></div>
         <div className="tell stack" style={{ gap: 16 }}>
-          <div><Link className="back" href="/menu"><ChevronLeft size={22} aria-hidden />전체 메뉴</Link><h1>{menu.name}</h1><p className="tag">{menu.line}</p></div>
+          <div><Link className="back" href="/menu"><ChevronLeft size={22} aria-hidden />전체 메뉴</Link><h1>{menu.name}</h1><p className="tag">{menu.cuisine}</p></div>
           <ul className="tags">{menu.allergens.map((a) => <li key={a} className={mine.includes(a) ? "mine" : ""}>{a}</li>)}</ul>
-          {mine.length > 0 && <p className="err" style={{ fontSize: 16 }}>네가 등록한 알레르기 재료({mine.join(", ")})가 보통 들어가.</p>}
+          {mine.length > 0 && <p className="err" style={{ fontSize: 16 }}>등록한 알레르기 재료 포함: {mine.join(", ")}</p>}
           <Facts menu={menu} />
           <div className="acts" style={{ gridTemplateColumns: "1fr" }}><button type="button" className="btn dark" disabled={!today} onClick={() => {
             const id = addMeal({ date: today, slot, menuId: menu.id, name: menu.name, source: "self", mode: profile.mode, place: profile.place });
-            say(`오늘 ${slot}으로 기록했어`, { label: "취소", run: () => removeMeal(id) });
-          }}>오늘 {slot}에 먹었어</button></div>
-          {last && <p className="small" style={{ color: "var(--on-y)" }}>마지막으로 먹은 날: {last.replaceAll("-", ". ")}</p>}
+            say(`${slot} 기록에 추가했어요`, { label: "취소", run: () => removeMeal(id) });
+          }}>{slot} 기록에 추가</button></div>
+          {last && <p className="small" style={{ color: "var(--on-y)" }}>마지막 기록 {last.replaceAll("-", ". ")}</p>}
         </div>
       </section>
       <div className="sheet stack" style={{ gap: 32 }}>
-        <Seg label="어디서 먹을까" className="light" value={place} onChange={setPlace} options={PLACES} disabled={(p) => p === "home" && !menu.recipe} />
+        <Seg label="식사 장소" className="light" value={place} onChange={setPlace} options={PLACES} disabled={(p) => p === "home" && !menu.recipe} />
         {place === "home" ? <Recipe menu={menu} /> : <Places menu={menu} />}
-        <p className="mute small">영양 정보와 재료는 흔한 1인분 기준 대략값이야. 조리법과 가게에 따라 달라져.</p>
+        <p className="mute small">영양 정보와 재료는 1인분 추정치이며, 매장과 조리법에 따라 달라요.</p>
       </div>
     </>
   );

@@ -15,7 +15,7 @@ function assertSameOrigin(req: Request) {
   const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
   let ok = false;
   try { ok = !!origin && new URL(origin).host === host; } catch { /* 잘못된 Origin */ }
-  if (!ok) throw new ApiError(403, "허용되지 않은 요청이야");
+  if (!ok) throw new ApiError(403, "허용되지 않은 요청이에요");
 }
 
 export function route<C = unknown>(fn: (req: Request, db: Db, ctx: C) => Promise<Response | object>) {
@@ -26,24 +26,24 @@ export function route<C = unknown>(fn: (req: Request, db: Db, ctx: C) => Promise
       return out instanceof Response ? out : Response.json(out, { headers: { "Cache-Control": "no-store" } });
     } catch (e) {
       if (e instanceof ApiError) return Response.json({ error: e.message, field: e.field }, { status: e.status, headers: { "Cache-Control": "no-store" } });
-      if (e instanceof DbMissing) return Response.json({ error: "아직 서버 저장소가 연결되지 않았어. 로그인 없이는 그대로 쓸 수 있어" }, { status: 503 });
+      if (e instanceof DbMissing) return Response.json({ error: "서버 저장소에 연결할 수 없어요. 로그인 없이 이용할 수 있어요" }, { status: 503 });
       console.error(e);
-      return Response.json({ error: "서버에 문제가 생겼어. 잠시 뒤에 다시 해줘" }, { status: 500 });
+      return Response.json({ error: "서버 오류가 발생했어요. 잠시 후 다시 시도해주세요" }, { status: 500 });
     }
   };
 }
 
 export async function body<T extends z.ZodType>(req: Request, schema: T): Promise<z.infer<T>> {
-  if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY) throw new ApiError(413, "보낸 내용이 너무 커");
+  if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY) throw new ApiError(413, "요청 내용이 너무 커요");
   const text = await req.text();
-  if (text.length > MAX_BODY) throw new ApiError(413, "보낸 내용이 너무 커");
+  if (text.length > MAX_BODY) throw new ApiError(413, "요청 내용이 너무 커요");
   let json: unknown;
-  try { json = JSON.parse(text); } catch { throw new ApiError(400, "요청 형식이 올바르지 않아"); }
+  try { json = JSON.parse(text); } catch { throw new ApiError(400, "요청 형식이 올바르지 않아요"); }
   const r = schema.safeParse(json);
   if (!r.success) {
     const i = r.error.issues[0];
     const known = /[가-힣]/.test(i.message);
-    throw new ApiError(400, known ? i.message : "입력한 내용을 다시 확인해줘", i.path.length ? String(i.path[0]) : undefined);
+    throw new ApiError(400, known ? i.message : "입력한 내용을 확인해주세요", i.path.length ? String(i.path[0]) : undefined);
   }
   return r.data;
 }
@@ -61,6 +61,6 @@ export const sessionToken = async () => (await cookies()).get(COOKIE)?.value;
 export const clearSession = async () => { (await cookies()).delete(COOKIE); };
 export async function requireUser(db: Db) {
   const user = await userByToken(db, await sessionToken());
-  if (!user) throw new ApiError(401, "로그인이 필요해");
+  if (!user) throw new ApiError(401, "로그인이 필요해요");
   return user;
 }

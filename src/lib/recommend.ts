@@ -124,7 +124,7 @@ export function rank(input: Input): { list: Scored[]; relaxed: boolean } {
       return (n.veg * (menu.veg / 3) + n.protein * clamp((menu.protein - 10) / 30) + n.salt * clamp((2000 - menu.sodium) / 1200)) / sum;
     })();
     const count = signals.counts[menu.id] ?? 0;
-    // 사먹을 땐 AI들이 똑같이 꼽은 가게가 있는 것도 근거로 친다
+    // 외식·배달이면 AI들이 똑같이 언급한 가게가 있는 것도 점수에 넣는다
     const spot = place === "out" ? signals.places[menu.id]?.[0]?.count ?? 0 : 0;
     const ai = signals.total ? Math.max(count, spot) / signals.total : 0;
     const taste = c.historySize < 3 ? 0.5 : clamp((c.byMenu.get(menu.id) ?? 0) / 3) * 0.5 + clamp(((c.byCuisine.get(menu.cuisine) ?? 0) / c.historySize) * 2) * 0.5;
@@ -133,19 +133,19 @@ export function rank(input: Input): { list: Scored[]; relaxed: boolean } {
     const score = rested * (w.fresh * fresh + w.balance * balance + w.ai * ai + w.taste * taste + w.mode * fit + LUCK * luck(input.today + menu.id));
 
     const reasons: string[] = [];
-    if (mode === "다이어트") reasons.push(`${menu.kcal}kcal로 가벼워`);
+    if (mode === "다이어트") reasons.push(`${menu.kcal}kcal`);
     if (mode === "프로틴") reasons.push(`단백질 ${menu.protein}g`);
-    if (mode === "치팅") reasons.push("오늘은 맛이 먼저");
-    if (mode === "속편한") reasons.push(menu.oily ? "맵지 않아" : "맵지도 기름지지도 않아");
-    if (c.bases.length >= 2 && same === 0) reasons.push(`최근 3일 ${menu.base === "국물" ? "국물 요리" : menu.base === "밥" ? "밥 메뉴" : menu.base === "면" ? "면 요리" : menu.base + " 메뉴"}는 처음`);
-    if (n && n.veg > 0.3 && menu.veg >= 2) reasons.push("이번 주 부족했던 채소 보충");
-    if (n && n.protein > 0.3 && menu.protein >= 30 && mode !== "프로틴") reasons.push("이번 주 부족했던 단백질 보충");
-    if (n && n.salt > 0.4 && menu.sodium <= 1100) reasons.push("요즘보다 덜 짠 메뉴");
-    if ((c.byMenu.get(menu.id) ?? 0) >= 2) reasons.push("자주 찾는 메뉴");
-    if (spot > count) reasons.push(`AI ${signals.total}개 중 ${spot}개가 같은 가게를 꼽음`);
-    else if (count > 0) reasons.push(`AI ${signals.total}개 중 ${count}개가 언급`);
+    if (mode === "치팅") reasons.push(`${menu.kcal}kcal`);
+    if (mode === "속편한") reasons.push(menu.oily ? "맵지 않음" : "맵지 않고 기름기 적음");
+    if (c.bases.length >= 2 && same === 0) reasons.push(`최근 3일 동안 안 먹은 ${menu.base === "국물" ? "국물 요리" : menu.base === "면" ? "면 요리" : menu.base + " 메뉴"}`);
+    if (n && n.veg > 0.3 && menu.veg >= 2) reasons.push("이번 주 채소 부족");
+    if (n && n.protein > 0.3 && menu.protein >= 30 && mode !== "프로틴") reasons.push("이번 주 단백질 부족");
+    if (n && n.salt > 0.4 && menu.sodium <= 1100) reasons.push("나트륨 적은 편");
+    if ((c.byMenu.get(menu.id) ?? 0) >= 2) reasons.push("자주 먹는 메뉴");
+    if (spot > count) reasons.push(`AI ${signals.total}개 중 ${spot}개가 같은 가게 언급`);
+    else if (count > 0) reasons.push(`AI ${signals.total}개 중 ${count}개 언급`);
     const plain = !reasons.length;
-    if (plain) reasons.push(menu.veg >= 3 ? "채소가 듬뿍" : menu.protein >= 30 ? `단백질 ${menu.protein}g으로 든든` : menu.recipe && menu.recipe.minutes <= 15 && place === "home" ? `${menu.recipe.minutes}분이면 완성` : "누구나 좋아하는 무난한 선택");
+    if (plain) reasons.push(menu.veg >= 3 ? "채소 많음" : menu.protein >= 30 ? `단백질 ${menu.protein}g` : menu.recipe && menu.recipe.minutes <= 15 && place === "home" ? `${menu.recipe.minutes}분 조리` : `${menu.kcal}kcal`);
     return { menu, score, reasons: reasons.slice(0, 3), plain };
   }).sort((a, b) => b.score - a.score || a.menu.id.localeCompare(b.menu.id));
   return { list, relaxed };

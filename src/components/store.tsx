@@ -24,9 +24,9 @@ export async function api<T>(path: string, method = "GET", data?: unknown): Prom
   let res: Response;
   try {
     res = await fetch(path, { method, headers: data === undefined ? undefined : { "Content-Type": "application/json" }, body: data === undefined ? undefined : JSON.stringify(data) });
-  } catch { throw new RequestError(0, "인터넷 연결을 확인해줘"); }
+  } catch { throw new RequestError(0, "인터넷 연결을 확인해주세요"); }
   const json = (await res.json().catch(() => null)) as (T & { error?: string; field?: string }) | null;
-  if (!res.ok || !json) throw new RequestError(res.status, json?.error ?? "서버에 문제가 생겼어. 잠시 뒤에 다시 해줘", json?.field);
+  if (!res.ok || !json) throw new RequestError(res.status, json?.error ?? "서버 오류가 발생했어요. 잠시 후 다시 시도해주세요", json?.field);
   return json;
 }
 
@@ -78,8 +78,8 @@ function useStoreValue() {
       api<Me>("/api/me").then((me) => {
         if (off || ref.current.kind === "demo") return;
         if (me.user) fromServer(me);
-        else if (known) { save(local, HINT, null); toGuest(); say("로그인이 만료됐어. 다시 로그인해줘"); }
-      }).catch(() => { if (!off && known) { toGuest(); say("서버에 연결하지 못했어. 로그인 기록은 잠시 뒤에 다시 보여줄게"); } })
+        else if (known) { save(local, HINT, null); toGuest(); say("로그인이 만료됐어요. 다시 로그인해주세요"); }
+      }).catch(() => { if (!off && known) { toGuest(); say("서버에 연결할 수 없어 기록을 불러오지 못했어요"); } })
         .finally(() => { if (!off) setReady(true); });
     }
     return () => { off = true; clearInterval(timer); document.removeEventListener("visibilitychange", tick); };
@@ -89,10 +89,10 @@ function useStoreValue() {
   const commit = useCallback((next: Data, remote: () => Promise<unknown>) => {
     const { kind: k } = ref.current;
     ref.current.data = next; setData(next);
-    if (k === "guest") { if (!save(local, GUEST, next)) say("이 브라우저에는 저장할 수 없어. 로그인하면 기록이 남아"); }
+    if (k === "guest") { if (!save(local, GUEST, next)) say("이 브라우저에는 저장할 수 없어요. 로그인하면 기록이 저장돼요"); }
     else if (k === "demo") save(session, DEMO, next);
     else remote().catch(async (e: RequestError) => {
-      say(`저장하지 못했어. ${e.message}`);
+      say(`저장하지 못했어요. ${e.message}`);
       if (e.status === 401) { save(local, HINT, null); toGuest(); return; }
       try { const me = await api<Me>("/api/me"); if (me.user) fromServer(me); } catch { /* 연결이 돌아오면 새로고침으로 맞춰진다 */ }
     });
@@ -163,4 +163,4 @@ function useStoreValue() {
 
 const Ctx = createContext<ReturnType<typeof useStoreValue> | null>(null);
 export function StoreProvider({ children }: { children: ReactNode }) { return <Ctx.Provider value={useStoreValue()}>{children}</Ctx.Provider>; }
-export function useStore() { const s = useContext(Ctx); if (!s) throw new Error("StoreProvider 밖에서 useStore를 썼어"); return s; }
+export function useStore() { const s = useContext(Ctx); if (!s) throw new Error("StoreProvider 밖에서 useStore를 호출함"); return s; }

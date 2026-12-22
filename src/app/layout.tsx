@@ -5,7 +5,7 @@ import "./globals.css";
 import { Shell } from "@/components/Shell";
 import { SITE } from "@/lib/site";
 
-const description = "알레르기와 최근에 먹은 음식을 보고 오늘 먹을 메뉴를 골라줘. 사먹을 곳도, 집에서 하는 조리법도 바로 나와.";
+const description = "알레르기와 최근 식사를 반영한 점심 메뉴 추천. 주변 식당 검색과 조리법도 확인할 수 있어요.";
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
   title: { default: "아임헝그리 | 오늘 점심 뭐 먹지?", template: "%s | 아임헝그리" },
