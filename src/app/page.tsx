@@ -1,2 +1,12 @@
-import { Home } from "@/components/Home";
-export default function Page() { return <Home />; }
+import type { Metadata } from "next";
+import { AreaView, areaMeta } from "@/components/AreaView";
+import { FIRST_AREA } from "@/lib/areas";
+import { pageMeta } from "@/lib/site";
+
+export const revalidate = 3600;
+export async function generateMetadata(): Promise<Metadata> {
+  const { description } = await areaMeta(FIRST_AREA), title = "구내식당 없는 회사의 점심 식단표";
+  return { ...pageMeta("/", title, description!, { image: null }), title: { absolute: `아임헝그리 | ${title}` } };
+}
+/** 전에 고른 동네가 있으면 src/proxy.ts가 그 동네로 연다 */
+export default function Page() { return <AreaView area={FIRST_AREA} />; }

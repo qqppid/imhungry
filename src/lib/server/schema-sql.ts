@@ -49,4 +49,18 @@ CREATE TABLE IF NOT EXISTS ai_signals (
   data jsonb NOT NULL,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS boards (
+  kind text NOT NULL,
+  key text NOT NULL,
+  week text NOT NULL,
+  data jsonb NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (kind, key, week)
+);
+CREATE TABLE IF NOT EXISTS sync_state (
+  id int PRIMARY KEY CHECK (id = 1),
+  data jsonb NOT NULL DEFAULT '{}'::jsonb,
+  locked_until timestamptz,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
 `;

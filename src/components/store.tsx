@@ -1,9 +1,10 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Allergen } from "@/data/ingredients";
+import { AREA_BY_SLUG } from "@/lib/areas";
 import { slotAt, toKey } from "@/lib/date";
 import { demoData } from "@/lib/demo";
-import { EMPTY_PROFILE, EMPTY_SIGNALS, type Meal, type Mode, type Place, type Profile, type Rec, type Signals, type Slot } from "@/lib/types";
+import { EMPTY_PROFILE, type Meal, type Mode, type Place, type Profile, type Rec, type Signals, type Slot } from "@/lib/types";
 
 export interface Account { username: string; healthConsent: boolean }
 interface Data { profile: Profile; meals: Meal[]; recs: Rec[] }
@@ -18,6 +19,7 @@ const load = <T,>(s: () => Storage, k: string): T | null => { try { return JSON.
 const save = (s: () => Storage, k: string, v: unknown) => { try { if (v === null) s().removeItem(k); else s().setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 const local = () => localStorage, session = () => sessionStorage;
 const allergyKey = (u: string) => `ih:allergy:${u}`;
+const TOWN = "ih_area", WEEK = "ih:week:v1";
 
 export class RequestError extends Error { constructor(public status: number, message: string, public field?: string) { super(message); } }
 export async function api<T>(path: string, method = "GET", data?: unknown): Promise<T> {
@@ -32,12 +34,14 @@ export async function api<T>(path: string, method = "GET", data?: unknown): Prom
 
 type Me = { user: Account | null; profile: Profile | null; meals: Meal[]; recs: Rec[] };
 
-function useStoreValue() {
+function useStoreValue(first: Signals) {
   const [ready, setReady] = useState(false);
   const [kind, setKind] = useState<Kind>("guest");
   const [user, setUser] = useState<Account | null>(null);
   const [data, setData] = useState<Data>(empty);
-  const [signals, setSignals] = useState<Signals>(EMPTY_SIGNALS);
+  const [signals, setSignals] = useState<Signals>(first);
+  /** 고른 동네. 첫 화면을 열 때 서버도 봐야 해서 쿠키에 둔다. */
+  const [town, setTown] = useState<string | null>(null);
   const [current, setCurrent] = useState<Current | null>(null);
   const [toast, setToast] = useState<{ text: string; n: number; undo?: Undo } | null>(null);
   /** 오늘만 바꾼 모드와 장소. 날이 바뀌면 설정의 기본값으로 돌아간다. */
@@ -69,7 +73,9 @@ function useStoreValue() {
     const timer = setInterval(tick, 60_000);
     document.addEventListener("visibilitychange", tick);
     let off = false;
-    api<Signals>("/api/signals").then((s) => { if (!off) setSignals(s); }).catch(() => {});
+    const saved = new RegExp(`(?:^|; )${TOWN}=([a-z-]+)`).exec(document.cookie)?.[1];
+    if (saved && AREA_BY_SLUG.has(saved)) setTown(saved);
+    if (!first.total) api<Signals>("/api/signals").then((s) => { if (!off) setSignals(s); }).catch(() => {});
     const demo = load<Data>(session, DEMO);
     if (demo) { setKind("demo"); setData(demo); setReady(true); }
     else {
@@ -83,7 +89,7 @@ function useStoreValue() {
         .finally(() => { if (!off) setReady(true); });
     }
     return () => { off = true; clearInterval(timer); document.removeEventListener("visibilitychange", tick); };
-  }, [fromServer, say, toGuest]);
+  }, [first, fromServer, say, toGuest]);
 
   /** 화면을 먼저 바꾸고 저장한다. 서버 저장이 실패하면 서버 상태로 되돌린다. */
   const commit = useCallback((next: Data, remote: () => Promise<unknown>) => {
@@ -100,6 +106,7 @@ function useStoreValue() {
 
   const actions = useMemo(() => ({
     say, hush, setCurrent, setChoice,
+    moveTo(slug: string) { document.cookie = `${TOWN}=${slug}; path=/; max-age=31536000; samesite=lax`; setTown(slug); },
     updateProfile(patch: Partial<Profile>) {
       const d = ref.current.data, profile = { ...d.profile, ...patch }, u = ref.current.user;
       if (u && !u.healthConsent) save(local, allergyKey(u.username), profile.allergies);
@@ -142,7 +149,7 @@ function useStoreValue() {
     },
     async logout() { await api("/api/auth/logout", "POST", {}); save(local, HINT, null); toGuest(); },
     /** 탈퇴한 뒤 이 기기에 남은 것까지 지운다 */
-    left(username: string) { save(local, HINT, null); save(local, allergyKey(username), null); toGuest(); },
+    left(username: string) { save(local, HINT, null); save(local, allergyKey(username), null); save(local, WEEK, null); toGuest(); },
     async setHealthConsent(on: boolean) {
       const u = ref.current.user!, p = ref.current.data.profile;
       await api("/api/account", "PATCH", { healthConsent: on });
@@ -155,12 +162,12 @@ function useStoreValue() {
       save(session, DEMO, null); ref.current.kind = "guest"; toGuest();
       try { const me = await api<Me>("/api/me"); if (me.user) fromServer(me); } catch { /* 로그인 전이면 그대로 */ }
     },
-    clearGuest() { save(local, GUEST, null); toGuest(); },
+    clearGuest() { save(local, GUEST, null); save(local, WEEK, null); document.cookie = `${TOWN}=; path=/; max-age=0`; setTown(null); toGuest(); },
   }), [commit, fromServer, hush, say, toGuest]);
 
-  return { ready, kind, user, ...data, signals, current, choice, toast, today, slot, ...actions };
+  return { ready, kind, user, ...data, signals, town, current, choice, toast, today, slot, ...actions };
 }
 
 const Ctx = createContext<ReturnType<typeof useStoreValue> | null>(null);
-export function StoreProvider({ children }: { children: ReactNode }) { return <Ctx.Provider value={useStoreValue()}>{children}</Ctx.Provider>; }
+export function StoreProvider({ signals, children }: { signals: Signals; children: ReactNode }) { return <Ctx.Provider value={useStoreValue(signals)}>{children}</Ctx.Provider>; }
 export function useStore() { const s = useContext(Ctx); if (!s) throw new Error("StoreProvider 밖에서 useStore를 호출함"); return s; }

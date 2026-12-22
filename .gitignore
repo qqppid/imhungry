@@ -10,3 +10,6 @@ next-env.d.ts
 .DS_Store
 coverage/
 test-results/
+
+# next dev가 만드는 안내 파일
+AGENTS.md

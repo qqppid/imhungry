@@ -5,6 +5,8 @@ export const toKey = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 export const fromKey = (k: string) => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d, 12); };
 export const addDays = (k: string, n: number) => { const d = fromKey(k); d.setDate(d.getDate() + n); return toKey(d); };
+/** GenRank가 그 주를 재기 시작한 일요일 */
+export const measureDay = (k: string) => addDays(k, -fromKey(k).getDay());
 /** 그 주 월요일 */
 export const weekStart = (k: string) => addDays(k, -((fromKey(k).getDay() + 6) % 7));
 export const label = (k: string) => fromKey(k).toLocaleDateString("ko-KR", { month: "long", day: "numeric", weekday: "short" });

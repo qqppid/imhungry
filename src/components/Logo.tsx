@@ -7,3 +7,11 @@ export function Mark() {
     </svg>
   );
 }
+/** 다섯 칸 식판 */
+export function TrayIcon({ size = 24 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+      <rect x="2" y="3" width="20" height="18" rx="4" /><path d="M2 11h20M9 3v8M15 3v8M12 11v10" />
+    </svg>
+  );
+}

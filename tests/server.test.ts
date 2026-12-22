@@ -82,6 +82,6 @@ test("GenRank 답변에서 메뉴를 센다", () => {
     q("떡볶이 프랜차이즈 추천해 줘", ["m1", "떡볶이는 가나분식. 김밥도 좋아", ["가나분식 (떡볶이 프랜차이즈)", "캐치테이블"]], ["m2", "떡볶이는 가나분식", ["가나분식", "캐치테이블", "혼자말한집"]]),
     q("창업하기 좋은 외식 프랜차이즈", ["m9", "피자", ["창업브랜드"]]),
   ]);
-  expect(s).toEqual({ week: "2026-12-20", total: 2, counts: { bibimbap: 2, galbitang: 1, "chamchi-mayo": 1, gimbap: 1 }, places: { tteokbokki: [{ name: "가나분식", count: 2 }] } });
+  expect(s).toEqual({ week: "2026-12-20", total: 2, counts: { bibimbap: 2, galbitang: 1, "chamchi-mayo": 1, gimbap: 1 }, places: { tteokbokki: [{ name: "가나분식", count: 2 }] }, asks: { tteokbokki: { slug: "떡볶이 프랜차이즈 추천해 줘", text: "떡볶이 프랜차이즈 추천해 줘" } } });
   const ids = new Set(MENUS.map((m) => m.id)); expect(ASKED.flatMap(([, x]) => x).filter((id) => !ids.has(id))).toEqual([]);
 });

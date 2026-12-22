@@ -1,5 +1,6 @@
 "use client";
 import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { fromKey, label, toKey } from "@/lib/date";
 import { SLOTS, type Meal } from "@/lib/types";
@@ -49,6 +50,7 @@ export function Log() {
             <li key={x.id}><Food id={menuIdOf(x)} size={68} /><div><strong>{x.name}</strong><span className="mute small">{x.slot} · {x.source === "rec" ? "추천 메뉴" : "직접 입력"}</span></div>
               <button type="button" className="icon" aria-label={`${x.name} 기록 삭제`} onClick={() => remove(x)}><Trash2 size={21} /></button></li>))}</ul>
             : <div className="empty"><Food id={null} size={128} /><p>{"기록이 없어요."}</p></div>}
+          <p><Link className="btn small" href="/report">주간 리포트 보기</Link></p>
           {kind === "guest" && meals.length > 0 && <p className="mute small">이 브라우저에만 저장돼요. 가입하면 다른 기기에서도 볼 수 있어요.</p>}
         </section>
       </div>

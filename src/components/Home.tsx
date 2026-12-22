@@ -6,7 +6,7 @@ import { MENUS, MENU_BY_ID, type Menu } from "@/data/menus";
 import { addDays, fromKey } from "@/lib/date";
 import { WEIGHTS, isBlocked, pick, rank, type Scored } from "@/lib/recommend";
 import { MODES, type Mode, type Place } from "@/lib/types";
-import { Places, Recipe } from "./Eat";
+import { Places, Recipe, SignalSource } from "./Eat";
 import { MealDialog } from "./MealPicker";
 import { DAY_NAMES, Onboarding } from "./Onboarding";
 import { useStore } from "./store";
@@ -126,7 +126,7 @@ export function Home() {
   const reasons = [
     ["최근 식사와 겹치지 않음", w.fresh, "최근 3일 메뉴와 종류(밥, 면, 국물) 비교"],
     ["영양 균형", w.balance, "이번 주 단백질, 채소, 나트륨"],
-    ["AI 언급", w.ai, signals.total ? `AI ${signals.total}개의 외식 답변에서 메뉴와 가게 언급 집계` : "데이터 준비 중이라 나머지 기준으로 계산해요"],
+    ["AI 언급", w.ai, signals.total ? `전국 외식 질문에 답한 AI ${signals.total}개 가운데 몇 개가 말했는지` : "답변을 받는 중이라 나머지 기준으로 계산해요"],
     ["내 취향", w.taste, "자주 먹은 메뉴와 종류"],
     [`${mode} 모드`, w.mode, MODE_NOTE[mode]],
   ] as const;
@@ -138,7 +138,7 @@ export function Home() {
         <div className="controls">
           <Seg label="모드" className="modes" value={mode} onChange={(m) => choose(m, place)} options={MODES.map((m) => [m, m] as const)} />
           <Seg label="식사 장소" value={place} onChange={(p) => choose(mode, p)} options={PLACES} />
-          <button type="button" className="go" onClick={start}>메뉴 추천받기</button>
+          <button type="button" className="go" onClick={start}>메뉴 뽑기</button>
           <p className="hint">{profile.allergies.length ? <>{profile.allergies.join(", ")} 제외 중 <Link href="/settings">변경</Link></> : MODE_NOTE[mode]}</p>
         </div>
       </section>
@@ -156,6 +156,7 @@ export function Home() {
           <div><h2>{mode} 모드 추천 기준</h2><p className="mute">100점 만점으로 계산해 점수가 높은 메뉴를 추천해요.</p></div>
           <div className="weights">{reasons.filter(([, v]) => v > 0).map(([name, v, why]) => (
             <div className="meter" key={name}><div><span>{name}</span><span className="num">{v}점</span></div><i><b style={{ width: `${v}%` }} /></i><small>{why}</small></div>))}</div>
+          <SignalSource />
           <p><Link className="btn small" href="/about">추천 방식 자세히</Link></p>
         </section>
       </div>

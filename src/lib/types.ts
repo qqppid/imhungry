@@ -40,7 +40,9 @@ export interface Signals {
   total: number;
   /** 메뉴 id → 그 메뉴를 물었을 때 AI 두 개 이상이 말한 가게 */
   places: Record<string, { name: string; count: number }[]>;
+  /** 메뉴 id → 그 메뉴를 콕 집어 물은 GenRank 질문 */
+  asks: Record<string, { slug: string; text: string }>;
 }
 
 export const EMPTY_PROFILE: Profile = { allergies: [], dislikes: [], mode: "일반", place: "out", area: "", onboarded: false };
-export const EMPTY_SIGNALS: Signals = { week: null, counts: {}, total: 0, places: {} };
+export const EMPTY_SIGNALS: Signals = { week: null, counts: {}, total: 0, places: {}, asks: {} };

@@ -3,21 +3,22 @@ import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "@fontsource/black-han-sans";
 import "./globals.css";
 import { Shell } from "@/components/Shell";
+import { loadSignals } from "@/lib/server/boards";
 import { SITE } from "@/lib/site";
 
-const description = "알레르기와 최근 식사를 반영한 점심 메뉴 추천. 주변 식당 검색과 조리법도 확인할 수 있어요.";
+const description = "구내식당 없는 회사의 이번 주 점심 식단표. AI 여섯이 답한 우리 동네 가게와 메뉴와 값으로 월요일마다 새로 짜서 팀 채팅과 캘린더로 보내요.";
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
-  title: { default: "아임헝그리 | 오늘 점심 뭐 먹지?", template: "%s | 아임헝그리" },
+  title: { default: "아임헝그리 | 구내식당 없는 회사의 점심 식단표", template: "%s | 아임헝그리" },
   description,
   applicationName: "아임헝그리",
-  openGraph: { type: "website", locale: "ko_KR", siteName: "아임헝그리", title: "오늘 점심 뭐 먹지?", description },
+  openGraph: { type: "website", locale: "ko_KR", siteName: "아임헝그리", title: "구내식당 없는 회사의 점심 식단표", description },
   twitter: { card: "summary_large_image" },
   appleWebApp: { capable: true, title: "아임헝그리", statusBarStyle: "default" },
   formatDetection: { telephone: false },
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#ffcf33" };
 
-export default function Layout({ children }: { children: React.ReactNode }) {
-  return <html lang="ko"><body><Shell>{children}</Shell></body></html>;
+export default async function Layout({ children }: { children: React.ReactNode }) {
+  return <html lang="ko"><body><Shell signals={await loadSignals()}>{children}</Shell></body></html>;
 }

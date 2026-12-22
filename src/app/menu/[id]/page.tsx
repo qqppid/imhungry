@@ -1,17 +1,47 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MenuPage } from "@/components/Gallery";
-import { MENUS, MENU_BY_ID } from "@/data/menus";
+import { PriceRows, refRow, shopPath } from "@/components/Prices";
+import { MENUS, MENU_BY_ID, type Menu } from "@/data/menus";
+import { areaName } from "@/lib/areas";
+import { GR, dayText, won } from "@/lib/plan";
+import { loadMenuFound } from "@/lib/server/boards";
+import { pageMeta } from "@/lib/site";
 
 type Props = { params: Promise<{ id: string }> };
+export const revalidate = 3600;
 export const dynamicParams = false;
 export const generateStaticParams = () => MENUS.map((m) => ({ id: m.id }));
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const m = MENU_BY_ID.get((await params).id);
-  return m ? { title: m.recipe ? `${m.name} 재료와 조리법` : m.name, description: `${m.name} 1인분 약 ${m.kcal}kcal, 단백질 ${m.protein}g. ${m.recipe ? "재료와 조리법" : "재료와 영양 정보"}, 주변 식당 검색.` } : {};
+  if (!m) return {};
+  const f = await loadMenuFound(m.id), home = m.recipe ? "재료와 조리법" : "재료와 영양 정보";
+  if (!f?.refs.length) return pageMeta(`/menu/${m.id}`, m.recipe ? `${m.name} 재료와 조리법` : `${m.name} 재료와 열량`, `${m.name} 1인분 약 ${m.kcal}kcal, 단백질 ${m.protein}g. ${home}, 가까운 식당 찾기.`, { image: null });
+  return pageMeta(`/menu/${m.id}`, `${m.name} 동네별 값`, `${f.mid ? `${m.name} 중간값 ${won(f.mid)}. ` : ""}${f.refs.slice(0, 4).map((r) => `${areaName(r.area)} ${r.name} ${won(r.price)}`).join(", ")}. 1인분 약 ${m.kcal}kcal, ${home}.`, { image: null });
 }
 export default async function Page({ params }: Props) {
   const m = MENU_BY_ID.get((await params).id);
   if (!m) notFound();
-  return <MenuPage menu={m} />;
+  return <MenuPage menu={m}><Where menu={m} /></MenuPage>;
+}
+
+/** 어느 동네에서 얼마인지. AI 답변에 이 메뉴가 나온 가게만 있다. */
+async function Where({ menu }: { menu: Menu }) {
+  const f = await loadMenuFound(menu.id);
+  if (!f) return null;
+  if (!f.refs.length && !f.more.length) return (
+    <section className="block"><h2>AI가 꺼내지 않은 메뉴</h2><p className="mute">이번 주 동네 맛집 답변에는 {menu.name} 파는 가게가 한 곳도 없었어요. <Link href="/towns">다른 동네 이야기 보기</Link></p></section>
+  );
+  return (
+    <section className="block">
+      <h2>{menu.name}, 어디서 얼마일까요</h2>
+      <p className="mute">{f.shops > 0 && `동네 ${f.areas}곳의 가게 ${f.shops}곳에서 나왔어요.`}{f.mid && ` 중간값은 ${won(f.mid)}이에요.`}</p>
+      {f.refs.length > 0 && <div className="wide"><PriceRows rows={f.refs.slice(0, 10).map(refRow)} /></div>}
+      {f.refs.length > 10 && <details><summary className="btn small">{f.refs.length - 10}곳 더 보기</summary><div className="wide"><PriceRows rows={f.refs.slice(10).map(refRow)} /></div></details>}
+      {f.more.length > 0 && <><h3>{f.refs.length ? "값은 없지만 나온 가게" : "답변에 나온 가게"}</h3>
+        <div className="chips">{f.more.slice(0, 12).map((r) => <Link key={r.shop + r.dish} className="chip" href={shopPath(r.shop)} prefetch={false}>{r.name}<span className="mute">{areaName(r.area)}</span></Link>)}</div></>}
+      <p className="src">출처 GenRank.com <a href={GR.category("places-dining")} target="_blank" rel="noopener">식당 카테고리</a> · {dayText(f.week)} 주 측정. 답변에 적힌 값이라 가게에서 바뀌었을 수 있어요.</p>
+    </section>
+  );
 }

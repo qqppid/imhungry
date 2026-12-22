@@ -1,12 +1,12 @@
 "use client";
-import { Check, X } from "lucide-react";
+import { Check } from "lucide-react";
 import Link from "next/link";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { ALLERGENS } from "@/data/ingredients";
 import { MODES } from "@/lib/types";
 import { MODE_NOTE, PLACES } from "./Home";
 import { RequestError, api, useStore } from "./store";
 import { Dialog, Seg } from "./ui";
+import { Allergies, Dislikes } from "./Wants";
 
 function Row({ id, title, desc, children }: { id?: string; title: string; desc: ReactNode; children: ReactNode }) {
   return <section className="set" id={id}><div><h2>{title}</h2><p className="mute small">{desc}</p></div><div className="block">{children}</div></section>;
@@ -15,19 +15,10 @@ function Row({ id, title, desc, children }: { id?: string; title: string; desc: 
 export function Settings() {
   const s = useStore();
   const { profile, updateProfile, user, kind, say } = s;
-  const [word, setWord] = useState("");
   const [area, setArea] = useState<string | null>(null);
   const [open, setOpen] = useState<"password" | "leave" | "clear" | null>(null);
   const [busy, setBusy] = useState(false);
   const run = async (f: () => Promise<unknown>, ok?: string) => { setBusy(true); try { await f(); if (ok) say(ok); } catch (e) { say(e instanceof RequestError ? e.message : "잠시 후 다시 시도해주세요"); } finally { setBusy(false); } };
-  const addWord = (e: FormEvent) => {
-    e.preventDefault();
-    const w = word.trim();
-    if (!w) return;
-    if (profile.dislikes.length >= 30) return say("30개까지 추가할 수 있어요");
-    if (!profile.dislikes.includes(w)) updateProfile({ dislikes: [...profile.dislikes, w] });
-    setWord("");
-  };
   const download = () => {
     const url = URL.createObjectURL(new Blob([JSON.stringify({ profile, meals: s.meals, recs: s.recs }, null, 2)], { type: "application/json" }));
     const a = Object.assign(document.createElement("a"), { href: url, download: `imhungry-${s.today}.json` });
@@ -39,22 +30,18 @@ export function Settings() {
       <div className="band"><h1>설정</h1></div>
       <div className="sheet sets">
         <Row title="알레르기" desc="선택한 재료가 들어간 메뉴는 추천하지 않아요.">
-          <div className="chips" role="group" aria-label="알레르기">{ALLERGENS.map((a) => {
-            const on = profile.allergies.includes(a);
-            return <button key={a} type="button" className="chip" aria-pressed={on} onClick={() => updateProfile({ allergies: on ? profile.allergies.filter((x) => x !== a) : [...profile.allergies, a] })}>{a}</button>;
-          })}</div>
+          <Allergies />
           <p className="note"><span>일반적인 재료 기준이에요. 매장과 제품마다 다를 수 있으니 <b>먹기 전에 확인하세요.</b></span></p>
         </Row>
         <Row title="못 먹는 음식" desc="입력한 음식이나 재료가 들어간 메뉴는 추천하지 않아요.">
-          <form className="pickrow" onSubmit={addWord}><input id="dislike" className="input" aria-label="못 먹는 음식" placeholder="예: 오이, 고수" maxLength={20} value={word} onChange={(e) => setWord(e.target.value)} autoComplete="off" /><button className="btn dark" disabled={!word.trim()}>추가</button></form>
-          {profile.dislikes.length > 0 && <div className="chips">{profile.dislikes.map((d) => <button key={d} type="button" className="chip" aria-label={`${d} 삭제`} onClick={() => updateProfile({ dislikes: profile.dislikes.filter((x) => x !== d) })}>{d}<X size={17} aria-hidden /></button>)}</div>}
+          <Dislikes id="dislike" />
         </Row>
         <Row title="기본 모드" desc="추천 화면에서 바꾼 모드는 그날만 적용돼요.">
           <div className="opts" role="group" aria-label="기본 모드">{MODES.map((m) => <button key={m} type="button" className="opt" aria-pressed={profile.mode === m} onClick={() => { updateProfile({ mode: m }); s.setChoice(null); }}><b>{m}</b><span>{MODE_NOTE[m]}</span>{profile.mode === m && <Check size={22} aria-hidden />}</button>)}</div>
         </Row>
         <Row title="식사 장소" desc="동네는 지도 검색에 사용돼요.">
           <Seg label="기본 장소" className="light" value={profile.place} onChange={(place) => { updateProfile({ place }); s.setChoice(null); }} options={PLACES} />
-          <div className="field"><label htmlFor="s-area">동네</label><input id="s-area" className="input" placeholder="예: 역삼동, 홍대입구역" maxLength={30} value={area ?? profile.area} onChange={(e) => setArea(e.target.value)} onBlur={() => { if (area !== null && area.trim() !== profile.area) updateProfile({ area: area.trim() }); }} /></div>
+          <div className="field"><label htmlFor="s-area">지도에서 찾을 동네</label><input id="s-area" className="input" placeholder="예: 역삼동, 홍대입구역" maxLength={30} value={area ?? profile.area} onChange={(e) => setArea(e.target.value)} onBlur={() => { if (area !== null && area.trim() !== profile.area) updateProfile({ area: area.trim() }); }} /></div>
         </Row>
         <Row id="account" title="계정" desc={user ? "기록이 계정에 저장돼요." : kind === "demo" ? "체험 모드에서는 저장되지 않아요." : "기록이 이 브라우저에만 저장돼요."}>
           {user ? <>
@@ -69,7 +56,7 @@ export function Settings() {
           </> : <button type="button" className="btn" onClick={() => void s.endDemo()}>체험 종료</button>}
         </Row>
       </div>
-      {open === "clear" && <Dialog title="기록을 모두 삭제할까요?" onClose={() => setOpen(null)}><p>이 브라우저의 식사 기록과 설정이 삭제되며, 되돌릴 수 없어요.</p>
+      {open === "clear" && <Dialog title="기록을 모두 삭제할까요?" onClose={() => setOpen(null)}><p>이 브라우저의 식사 기록, 바꾼 식단표, 고른 동네와 설정이 삭제되며, 되돌릴 수 없어요.</p>
         <footer><button type="button" className="btn" onClick={() => setOpen(null)}>취소</button><button type="button" className="btn red" onClick={() => { s.clearGuest(); setOpen(null); say("기록을 삭제했어요"); }}>삭제</button></footer></Dialog>}
       {open === "password" && <PasswordDialog onClose={() => setOpen(null)} />}
       {open === "leave" && user && <LeaveDialog username={user.username} onClose={() => setOpen(null)} />}
