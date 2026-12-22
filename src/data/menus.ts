@@ -155,6 +155,7 @@ function toMenu(r: Row): Menu {
 
 export const MENUS: Menu[] = rows.map(toMenu);
 export const MENU_BY_ID = new Map(MENUS.map((m) => [m.id, m]));
+export const menuName = (id: string) => MENU_BY_ID.get(id)?.name ?? id;
 
 const norm = (s: string) => s.replace(/\s+/g, "").toLowerCase();
 

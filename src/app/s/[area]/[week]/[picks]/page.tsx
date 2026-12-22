@@ -32,7 +32,7 @@ export default async function Page(p: Props) {
         {!old && !x.lost ? <TakeAll area={x.area} monday={x.monday} picks={x.picks} /> : <Link className="go" href={`/area/${x.area}`}>이번 주 식단표 보기</Link>}
         <p><Link className="btn line wide" href="/towns#all">우리 동네로 새로 짜기</Link></p>
       </section>
-      <div className="sheet stack"><section className="block post"><Paper area={x.area} cells={x.cells} url={SITE.url + (x.lost ? `/area/${x.area}` : sharePath(x.area, x.monday, x.cells))} /></section></div>
+      <div className="sheet wall stack"><section className="block post"><Paper area={x.area} cells={x.cells} url={SITE.url + (x.lost ? `/area/${x.area}` : sharePath(x.area, x.monday, x.cells))} /></section></div>
     </>
   );
 }

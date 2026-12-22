@@ -62,7 +62,7 @@ export function Places({ menu }: { menu: Menu }) {
       {places.length > 0 && <>
         <h3>AI가 많이 말한 {menu.name} 프랜차이즈</h3>
         <ul className="chips">{places.map((b) => <li key={b.name}><a className="chip" href={kakao([spot, b.name].filter(Boolean).join(" "))} target="_blank" rel="noopener">{b.name}<span className="mute">AI {b.count}개</span><ArrowUpRight size={16} aria-hidden /></a></li>)}</ul>
-        <p className="src">전국 답변이라 가까운 지점은 지도에서 확인하세요. 출처 GenRank.com {ask ? <a href={GR.question({ slug: ask.slug, kind: null })} target="_blank" rel="noopener">“{ask.text}” 질문</a> : <a href={GR.category("services-restaurant-brands")} target="_blank" rel="noopener">외식 프랜차이즈 카테고리</a>}{signals.week && ` · ${dayText(signals.week)} 주 측정`}</p>
+        <p className="src">전국 답변이라 가까운 지점은 지도에서 확인하세요. 출처 GenRank.com {ask ? <a href={GR.question(ask.slug)} target="_blank" rel="noopener">“{ask.text}” 질문</a> : <a href={GR.category("services-restaurant-brands")} target="_blank" rel="noopener">외식 프랜차이즈 카테고리</a>}{signals.week && ` · ${dayText(signals.week)} 주 측정`}</p>
       </>}
       {menu.allergens.length > 0 && <p className="note"><Info size={20} aria-hidden /><span>알레르기 유발 재료: <b>{menu.allergens.join(", ")}</b><br />매장마다 다를 수 있으니 주문 전에 확인하세요.</span></p>}
     </div>

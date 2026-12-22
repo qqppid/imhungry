@@ -4,21 +4,25 @@ import Link from "next/link";
 import { allergyText } from "@/data/dishes";
 import { areaName, kindOf } from "@/lib/areas";
 import { tie } from "@/lib/ko";
-import { dateText, type Cell } from "@/lib/plan";
+import { dateText, each, won, type Cell } from "@/lib/plan";
 import { kakao, naver } from "./Eat";
+import { Marked } from "./Quote";
 import { Source } from "./Tray";
 
 /** 고른 요일의 식권: 어느 가게의 무엇을 얼마에, 누가 뭐라고 했는지, 이제 무엇을 할지 */
-export function Slip({ area, cell, today, ate, over, onSwap, onAte, onUndo, onWant }: { area: string; cell: Cell; today: string; ate: boolean; over: boolean; onSwap: () => void; onAte: () => void; onUndo: () => void; onWant: () => void }) {
+export function Slip({ area, cell, today, ate, over, usual, onSwap, onAte, onUndo, onWant }: { area: string; cell: Cell; today: string; ate: boolean; over: boolean; /** 이 메뉴의 [중간값, 셈한 값의 수] */ usual?: [number, number]; onSwap: () => void; onAte: () => void; onUndo: () => void; onWant: () => void }) {
   const p = cell.pick, town = areaName(area);
+  const one = p && each(p.dish), gap = usual && one ? usual[0] - one : 0;
   const what = p?.shop.name ?? cell.menu?.name ?? "점심", q = what.includes(town) ? what : `${town} ${what}`;
   return (
     <article className="slip" aria-live="polite"><div>
+      {ate && <b className="stamp" aria-hidden="true">완식</b>}
       <header><b>식권</b><span>{dateText(cell.date)} 점심</span></header>
       <div className="cost"><h2>{cell.title}</h2>{p && <b className="num">{cell.note}</b>}</div>
       {p ? <>
         <p className="where">{p.shop.name}<span> {p.area !== area ? "전국 프랜차이즈" : p.ask.kind && kindOf(p.ask.kind)?.name}{p.dish.fresh && " · 이번 주에 새로 나온 메뉴"}{over && " · 고른 한 끼 값보다 비싸요"}</span></p>
-        <blockquote>“{p.dish.quote}”<cite>{p.by}{p.ais.length > 1 && ` 외 ${p.ais.length - 1}개도 이 메뉴를 말했어요`}</cite></blockquote>
+        <blockquote>“<Marked d={p.dish} />”<cite>{p.by}{p.ais.length > 1 && ` 외 ${p.ais.length - 1}개도 이 메뉴를 말했어요`}</cite></blockquote>
+        {usual && one && <p className="vs"><Link href={`/menu/${p.menu.id}`} prefetch={false}>{p.menu.name} 중간값 {won(usual[0])}</Link>{usual[1] > 0 && `(${usual[1]}곳)`}{gap ? <>보다 <b className="nb">{won(Math.abs(gap))} {gap > 0 ? "싸요" : "비싸요"}</b></> : <>과 <b>같아요</b></>}</p>}
         <div className="acts3">
           <a className="btn dark" href={kakao(q)} target="_blank" rel="noopener">지도 보기</a>
           <button type="button" className="btn" onClick={onSwap}>바꾸기</button>

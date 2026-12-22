@@ -108,7 +108,7 @@ export function Home() {
         <div className="sheet stack">
           <section className="block" style={{ gap: 28 }}>
             <Seg label="식사 장소" className="light" value={eatAt} onChange={(p) => choose(mode, p)} options={PLACES} disabled={(p) => p === "home" && !menu.recipe} />
-            {eatAt === "out" ? <div className="two even"><Places key={menu.id} menu={menu} /><Inside /></div> : <Recipe key={menu.id} menu={menu} />}
+            {eatAt === "out" ? <div className="two even"><Places key={menu.id} menu={menu} /><Inside menu={menu} /></div> : <Recipe key={menu.id} menu={menu} />}
           </section>
           {live.alts.length > 0 && <section className="block"><h2>다른 추천 메뉴</h2>
             <div className="menus">{live.alts.map((id) => { const x = list.find((o) => o.menu.id === id); const m = MENU_BY_ID.get(id)!; return x && (
@@ -207,16 +207,14 @@ function Recent() {
   );
 }
 
-/** 데스크톱 오른쪽 칸: 조리법이 있으면 미리보기 */
-function Inside() {
-  const { current, profile } = useStore();
-  const m = MENU_BY_ID.get(current?.id ?? "");
-  if (!m) return null;
+/** 가게를 찾는 칸 옆에 두는 주요 재료 */
+export function Inside({ menu: m }: { menu: Menu }) {
+  const { profile } = useStore();
   return (
     <div className="block" style={{ marginTop: 0 }}>
       <h2>주요 재료</h2>
       <ul className="tags">{m.ingredients.map((i) => <li key={i.name}>{i.name}</li>)}</ul>
-      <p className="mute small">{m.recipe ? `조리 시간 약 ${m.recipe.minutes}분. 위에서 ‘집밥’을 누르면 조리법을 볼 수 있어요.` : "조리법은 제공하지 않는 메뉴예요."}{profile.dislikes.length > 0 && ` 못 먹는 음식(${profile.dislikes.join(", ")})은 재료 이름으로만 확인해요.`}</p>
+      <p className="mute small">{m.recipe ? `조리 시간 약 ${m.recipe.minutes}분. ‘집밥’을 누르면 조리법을 볼 수 있어요.` : "조리법은 제공하지 않는 메뉴예요."}{profile.dislikes.length > 0 && ` 못 먹는 음식(${profile.dislikes.join(", ")})은 재료 이름으로만 확인해요.`}</p>
     </div>
   );
 }

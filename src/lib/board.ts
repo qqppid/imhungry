@@ -30,8 +30,6 @@ export interface Ask {
   ais: number;
   /** 답변에 나온 가게 수 */
   named: number;
-  /** GenRank 사이트에 이 질문 페이지가 아직 없으면 true */
-  hidden?: boolean;
 }
 export interface Shop {
   slug: string; name: string;
@@ -129,7 +127,7 @@ export const kindOfQuestion = (r: GrResult["question"]): Kind | null =>
   KINDS.find((k) => r.slug.startsWith(k.leaf) || r.categories?.includes(k.leaf) || r.slug.startsWith(`${k.key}-dining`))?.key ?? null;
 
 /** before: 지난주 것. 있으면 새로 나온 메뉴를 표시한다. */
-export function buildBoard(area: string, results: GrResult[], before?: Board | null, hidden: string[] = []): Board {
+export function buildBoard(area: string, results: GrResult[], before?: Board | null): Board {
   const board: Board = { area, week: "", measured: "", ais: [], asks: [], shops: [] };
   const aiAt = (name: string) => { let i = board.ais.indexOf(name); if (i < 0) i = board.ais.push(name) - 1; return i; };
   interface Bag { slug: string; name: string; ask: number; ais: number[]; said: Said[]; range?: [number, number]; open: number[] | null; closed: number[]; dinner: boolean }
@@ -139,7 +137,7 @@ export function buildBoard(area: string, results: GrResult[], before?: Board | n
     if (!r.week_start || /창업/.test(r.question.text)) continue; // 창업: 먹을 곳이 아니라 차릴 곳을 묻는 질문
     if (r.week_start > board.week) board.week = r.week_start;
     const names = new Map((r.models ?? []).map((m) => [m.model_id, aiName(m.model_id, m.name, m.provider)]));
-    const ask = board.asks.push({ slug: r.question.slug, text: r.question.text, kind: kindOfQuestion(r.question), week: r.week_start, ais: 0, named: 0, ...(hidden.includes(r.question.slug) && { hidden: true }) }) - 1;
+    const ask = board.asks.push({ slug: r.question.slug, text: r.question.text, kind: kindOfQuestion(r.question), week: r.week_start, ais: 0, named: 0 }) - 1;
     const asked = area === NATION ? ASKED.find(([re]) => re.test(r.question.text))?.[1] : undefined;
     const named = new Set<string>();
     for (const a of r.responses) {

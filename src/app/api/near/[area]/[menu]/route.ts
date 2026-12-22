@@ -11,6 +11,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ area: s
   const { area, menu } = await params;
   if (!AREA_BY_SLUG.has(area) || !MENU_BY_ID.has(menu)) return Response.json({ error: "없는 동네나 메뉴예요" }, { status: 404 });
   const board = await loadBoard(area);
-  const rows = (board?.asks ?? []).flatMap(({ slug, week, hidden, kind }, i) => rowsOf(board!, i).filter((r) => r.d.menu === menu).map(({ d: _, s: __, ...r }): Row => ({ ...r, ask: { slug, week, hidden, kind } })));
+  const rows = (board?.asks ?? []).flatMap(({ slug, week, kind }, i) => rowsOf(board!, i).filter((r) => r.d.menu === menu).map(({ d: _, s: __, ...r }): Row => ({ ...r, ask: { slug, week, kind } })));
   return Response.json({ week: board?.week ?? null, rows: rows.slice(0, 8) });
 }

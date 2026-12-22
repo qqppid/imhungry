@@ -35,7 +35,7 @@ export function calendar(area: string, name: string, weeks: { cells: Cell[]; wee
     const d = c.date.replace(/-/g, "");
     return ["BEGIN:VEVENT", `UID:${c.date}-${area}@imhungry.co.kr`, `DTSTAMP:${week.replace(/-/g, "")}T000000Z`, `DTSTART;TZID=Asia/Seoul:${d}T115000`, `DTEND;TZID=Asia/Seoul:${d}T125000`,
       `SUMMARY:${esc(`${[c.title, costText(p)].filter(Boolean).join(" ")}, ${p.shop.name}`)}`, `LOCATION:${esc(`${areaName(area)} ${p.shop.name}`)}`,
-      `DESCRIPTION:${esc(`${p.by}: ${p.dish.quote}\n${p.allergens.length ? `알레르기 ${p.allergens.join(", ")}\n` : ""}출처 GenRank.com, ${dayText(p.ask.week)} 주 측정\n${GR.question(p.ask)}\n값과 영업시간은 가기 전에 확인하세요.`)}`,
+      `DESCRIPTION:${esc(`${p.by}: ${p.dish.quote}\n${p.allergens.length ? `알레르기 ${p.allergens.join(", ")}\n` : ""}출처 GenRank.com, ${dayText(p.ask.week)} 주 측정\n${GR.question(p.ask.slug)}\n값과 영업시간은 가기 전에 확인하세요.`)}`,
       `URL:${SITE.url}/area/${area}`, "TRANSP:TRANSPARENT", "END:VEVENT"];
   }));
   return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//imhungry.co.kr//lunch//KO", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", `X-WR-CALNAME:${esc(name)}`, "X-WR-TIMEZONE:Asia/Seoul", "REFRESH-INTERVAL;VALUE=DURATION:PT12H", "X-PUBLISHED-TTL:PT12H",

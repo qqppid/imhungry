@@ -79,6 +79,8 @@ export const inCap = (c: Cand, cap: number | null) => {
 };
 /** 바꿀 메뉴를 늘어놓는 순서: 고른 값 안이라고 적힌 것(0), 한 사람 값을 모르는 것(1), 더 비싼 것(2) */
 export const capTier = (c: Cand, cap: number | null) => (!inCap(c, cap) ? 2 : cap !== null && each(c.dish) === null ? 1 : 0);
+/** 가게의 메뉴 이름에 등록 메뉴 이름이 들어 있는지. "소곱창짬뽕"은 짬뽕값과 견줄 수 있지만, 그림만 빌려 온 "낙지볶음"은 오징어덮밥값과 견주지 않는다. */
+export const sameDish = (name: string, menu: Pick<Menu, "name" | "aliases">) => [menu.name, ...menu.aliases].some((n) => flat(n).length > 1 && flat(name).includes(flat(n)));
 /** 무엇이 나오는지 알 수 없는 이름. 다른 메뉴가 모자랄 때만 쓴다. */
 const PLAIN = /^(?:점심\s?|런치\s?|한식\s?|중식\s?)?(?:정식|한정식|백반|반상|한상|뷔페|특선|세트|코스|브런치)$/;
 /** 답변에 적힌 값을 모아 보면 대부분 1만 5천 원을 넘는 메뉴. 값이 안 적힌 곳을 싼 식단에 넣지 않으려고 쓴다. */
@@ -107,17 +109,19 @@ export function rankFor(date: string, cands: Cand[], want: Want, others: Cand[],
 }
 
 const RECIPES = MENUS.filter((m) => m.recipe);
+/** 쉬는 날 집에서 해 먹을 메뉴. 같은 주 다른 날에는 되도록 넣지 않는다. */
+const homesOf = (monday: string, want: Want) => DAYS.flatMap((_, i) => dayOf(addDays(monday, i), null, want).home?.id ?? []);
 /** 월요일부터 금요일까지. fixed는 사용자가 직접 고른 날(날짜 → 메뉴 id) */
 export function planWeek(monday: string, cands: Cand[], want: Want, seed: string, fixed: Record<string, string> = {}): Day[] {
   const dates = DAYS.map((_, i) => addDays(monday, i)), byId = new Map(cands.map((c) => [c.id, c]));
-  const picks = new Map<string, Cand>();
+  const picks = new Map<string, Cand>(), wish = { ...want, recent: [...want.recent, ...homesOf(monday, want)] };
   for (const d of dates) { const c = fixed[d] ? byId.get(fixed[d]) : undefined; if (c && !holiday(d) && canEat(c, want)) picks.set(d, c); }
   // 고를 게 적은 날(수요일 인기 메뉴)부터 채우면 한 주가 고르게 나온다
   for (const i of [2, 0, 4, 1, 3]) {
     const d = dates[i];
     if (picks.has(d) || holiday(d)) continue;
     // 고른 값 안에 먹을 게 없으면 비워 두지 않고 더 비싼 것이라도 넣는다. 못 먹는 것은 끝까지 지킨다.
-    const c = rankFor(d, cands, want, [...picks.values()], seed)[0] ?? rankFor(d, cands, { ...want, cap: null }, [...picks.values()], seed)[0];
+    const c = rankFor(d, cands, wish, [...picks.values()], seed)[0] ?? rankFor(d, cands, { ...wish, cap: null }, [...picks.values()], seed)[0];
     if (c) picks.set(d, c);
   }
   return dates.map((date) => dayOf(date, picks.get(date) ?? null, want));
@@ -143,8 +147,8 @@ export function firstCap(monday: string, cands: Cand[], seed: string): number | 
 
 /** 답변을 아직 못 받았을 때. 등록된 메뉴만으로 짠 식단 (가게와 값이 없다) */
 export function spareWeek(monday: string, want: Want, counts: Record<string, number>, seed: string): Menu[] {
-  const out: Menu[] = [];
-  const list = MENUS.filter((m) => !isBlocked(m, want) && m.cuisine !== "가벼운 한 끼" && !SHARED.has(m.id));
+  const out: Menu[] = [], homes = homesOf(monday, want);
+  const list = MENUS.filter((m) => !isBlocked(m, want) && !homes.includes(m.id) && m.cuisine !== "가벼운 한 끼" && !SHARED.has(m.id));
   for (let i = 0; i < 5; i++) {
     const best = list.filter((m) => !out.includes(m)).map((m) => ({ m, s: (counts[m.id] ?? 0) * 0.5 + luck(`${seed}|${monday}|${i}|${m.id}`) * 3 - out.filter((o) => o.base === m.base).length * 1.5 - out.filter((o) => o.cuisine === m.cuisine).length })).sort((a, b) => b.s - a.s)[0];
     if (best) out.push(best.m);
@@ -160,6 +164,15 @@ export const cellsOf = (days: Day[], spare: Menu[] = [], none = ["고를 메뉴 
   if (d.off) return { ...at, title: d.home ? `집에서 ${d.home.name}` : "쉬는 날", note: d.off, menu: d.home };
   return spare[i] ? { ...at, title: spare[i].name, note: "가게 미정", menu: spare[i] } : { ...at, title: none[0], note: none[1], menu: null };
 });
+
+/** 값을 아는 날만 더한 한 주 점심값. days는 더한 날, open은 가게를 고른 날. 하루이틀만 알면 한 주 값이라고 하지 않는다(enough) */
+export function bill(cells: Pick<Cell, "pick">[]) {
+  const paid = cells.flatMap((c) => { const n = c.pick && each(c.pick.dish); return n ? [n] : []; }), sum = paid.reduce((a, b) => a + b, 0);
+  const days = paid.length, open = cells.filter((c) => c.pick).length;
+  return { days, open, enough: days > 0 && (days > 2 || days === open), sum, avg: days ? Math.round(sum / days / 100) * 100 : 0 };
+}
+/** 하루, 이틀, 사흘 */
+export const dayCount = (n: number) => ["", "하루", "이틀", "사흘", "나흘", "닷새"][n] ?? `${n}일`;
 
 export const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
 /** "13,500원", "12,000~20,000원", "2인 30,000원", "소 19,000원". 값이 없으면 빈 글 */
@@ -181,7 +194,7 @@ export const seoulToday = (now = new Date()) => new Date(now.getTime() + 9 * 360
 
 /** GenRank의 해당 페이지 */
 export const GR = {
-  question: (a: Pick<Ask, "slug" | "hidden" | "kind">) => (a.hidden ? `https://www.genrank.com/ko-kr/c/${a.slug.split("--")[0]}` : `https://www.genrank.com/ko-kr/q/${a.slug}`),
+  question: (slug: string) => `https://www.genrank.com/ko-kr/q/${slug}`,
   /** slug가 아직 없는 가게는 GenRank id로 적어 두는데, 그 주소의 페이지는 없다 */
   shop: (slug: string) => (/^[0-9a-f]{8}-[0-9a-f]{4}-/.test(slug) ? null : `https://www.genrank.com/ko-kr/e/${encodeURIComponent(slug)}`),
   category: (leaf: string, area?: string) => `https://www.genrank.com/ko-kr/c/${leaf}${area ? `/r/${area}` : ""}`,

@@ -34,6 +34,22 @@ const groups: [string, Row[]][] = [
 export const AREAS: Area[] = groups.flatMap(([group, rows]) => rows.map(([slug, name, near]) => ({ slug, name, group, near: near ? near.split(" ") : [] })));
 export const GROUPS = groups.map(([g]) => g);
 export const AREA_BY_SLUG = new Map(AREAS.map((a) => [a.slug, a]));
+/** 가로 일곱 칸 벽에 동네를 타일 한 장씩 붙인 지도. 실제 방향에 가깝게 놓고, 빈 칸은 점으로 적는다. */
+const WALL = `
+  .        파주  .      .      의정부  .      춘천
+  김포     일산  신촌   종로   노원    다산   강릉
+  부평     .     마포   을지로 성수    구리   원주
+  인천     부천  영등포 용산   건대    하남   .
+  송도     시흥  광명   사당   강남    송파   .
+  .        안산  .      수원   분당    .      .
+  .        .     평택   동탄   용인    .      .
+  .        .     아산   천안   청주    .      .
+  .        .     세종   대전   구미    .      포항
+  .        익산  전주   .      대구    수성구 .
+  상무지구 광주  .      진주   창원    양산   울산
+  목포     순천  여수   .      김해    서면   해운대
+  제주     .     .      .      .       부산   .`;
+export const TILES = WALL.trim().split("\n").flatMap((line, y) => line.trim().split(/\s+/).flatMap((name, x) => (name === "." ? [] : [{ slug: AREAS.find((a) => a.name === name)?.slug ?? name, name, x: x + 1, y: y + 1 }])));
 /** 처음 온 사람에게 보여줄 동네 */
 export const FIRST_AREA = "seoul-gangnam";
 /** 전국 질문에서 나온 것. 동네 답변이 모자랄 때 채운다. */

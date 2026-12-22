@@ -3,11 +3,13 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { MENU_BY_ID } from "@/data/menus";
+import { TILES } from "@/lib/areas";
+import { priceStep } from "@/lib/found";
 import type { Cell } from "@/lib/plan";
 
 /** 링크를 채팅방에 붙였을 때 뜨는 그림. 화면의 식판과 차림표를 그대로 옮긴다. */
 export const size = { width: 1200, height: 630 };
-const C = { y: "#ffcf33", ink: "#231a12", red: "#d4321c", mute: "#6b5a45", s0: "#f6f8f9", s1: "#dfe5e8", s2: "#c7d0d4", s3: "#a3aeb4", s4: "#6f7c83" };
+const C = { y: "#ffcf33", ink: "#231a12", red: "#d4321c", mute: "#6b5a45", s0: "#f8f8f5", s1: "#e4e5e1", s2: "#cfd1cc", s3: "#a8aba5", s4: "#74776f" };
 const read = (path: string) => readFile(join(/* turbopackIgnore: true */ process.cwd(), path));
 
 let ready: Promise<Buffer[]> | undefined;
@@ -48,7 +50,7 @@ export async function trayImage({ town, lines = ["점심", "식단표"], note, c
       <div style={{ position: "absolute", left: 16, top: 8, fontSize: 32, display: "flex" }}>{c.day}</div>
       <img src={pics[i]} width={i < 3 ? 134 : 146} height={i < 3 ? 134 : 146} alt="" />
       <div style={{ display: "flex", fontFamily: "Body", fontSize: c.title.length > 8 ? 23 : 28, lineHeight: 1.25, marginTop: 4, textAlign: "center" }}>{c.title.length > 13 ? `${c.title.slice(0, 12)}…` : c.title}</div>
-      <div style={{ display: "flex", fontFamily: "Body", fontSize: 23, lineHeight: 1.25, color: "#2f3a40" }}>{c.note}</div>
+      <div style={{ display: "flex", fontFamily: "Body", fontSize: 23, lineHeight: 1.25, color: "#3a3b35" }}>{c.note}</div>
     </div>
   );
   return page(
@@ -79,6 +81,18 @@ export async function listImage({ town, lines, note, rows, menu }: { town?: stri
             {r.sub && <div style={{ display: "flex", fontFamily: "Body", fontSize: 24, color: C.mute }}>{r.sub}</div>}
           </div>
         </div>))}
+    </div>,
+  );
+}
+
+/** 동네별 화면의 타일 지도 */
+export async function mapImage({ lines, note, mids }: { lines: string[]; note: string; mids: Map<string, number> }) {
+  const paint = ["#fff0b8", "#ffd95c", "#ffb347", "#f0803c", "#cb2f1a"], w = 98, h = 40;
+  return page(
+    <Side key="side" lines={lines} note={note} />,
+    <div key="map" style={{ position: "relative", display: "flex", flex: 1, background: "#fdfdfa", border: `4px solid ${C.ink}` }}>
+      {TILES.map((t) => { const mid = mids.get(t.slug), step = mid ? priceStep(mid) : -1; return (
+        <div key={t.slug} style={{ position: "absolute", left: 12 + (t.x - 1) * w, top: 9 + (t.y - 1) * h, width: w - 3, height: h - 3, display: "flex", alignItems: "center", justifyContent: "center", background: paint[step] ?? "#efece2", color: step === 4 ? "#fff" : mid ? C.ink : C.mute, fontFamily: "Body", fontSize: 21 }}>{t.name}</div>); })}
     </div>,
   );
 }

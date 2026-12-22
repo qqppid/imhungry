@@ -5,10 +5,12 @@ import { KINDS, areaName } from "@/lib/areas";
 import type { Board } from "@/lib/board";
 import { addDays, fromKey } from "@/lib/date";
 import { ro } from "@/lib/ko";
-import { CAPS, CAP_NAME, GR, capTier, cellsOf, dayText, each, firstCap, inCap, lunches, noteOf, planMonday, planWeek, rankFor, spareWeek, weekText, type Cand, type Cell } from "@/lib/plan";
+import { CAPS, CAP_NAME, GR, capTier, cellsOf, dayText, each, firstCap, inCap, lunches, noteOf, planMonday, planWeek, rankFor, sameDish, spareWeek, weekText, type Cand, type Cell } from "@/lib/plan";
 import { calendar, sharePath, shareText } from "@/lib/share";
 import { SITE } from "@/lib/site";
+import { Bill } from "./Bill";
 import { Fresh } from "./Fresh";
+import { How } from "./How";
 import { Slip } from "./Slip";
 import { useStore } from "./store";
 import { TownDialog } from "./Town";
@@ -29,7 +31,10 @@ export function keepPicks(area: string, monday: string, picks: Record<string, st
   write({ ...s, weeks: { ...Object.fromEntries(Object.entries(s.weeks).filter(([x]) => x.split("|")[1] >= monday)), [k]: { ...s.weeks[k], ...picks } } });
 }
 
-export function Week({ area, board, brands, today: first, children }: { area: string; board: Board | null; brands: Board | null; today: string; children: ReactNode }) {
+export function Week({ area, board, brands, today: first, mid, mids, news, carte, children }: {
+  area: string; board: Board | null; brands: Board | null; today: string; /** 이 동네 한 끼 중간값 */ mid: number | null; /** 메뉴 → [중간값, 셈한 값의 수] */ mids: Record<string, [number, number]>;
+  /** 타일 벽에 붙이는 동네 소식 */ news: ReactNode; /** 검은 차림판 */ carte: ReactNode; children: ReactNode;
+}) {
   const s = useStore();
   const { profile, meals, signals, say } = s;
   const today = s.today || first, monday = planMonday(today), seed = `${area}|${monday}`, name = areaName(area);
@@ -86,11 +91,15 @@ export function Week({ area, board, brands, today: first, children }: { area: st
           <button type="button" className="want" aria-haspopup="dialog" onClick={() => setOpen("want")}>{no ? `못 먹는 것 ${no}개 뺌` : "못 먹는 것 고르기"}</button>
         </div>
         <Fresh area={area} name={name} week={board?.week ?? null} today={s.today} brands={cands.length > 0} />
-        <Tray cells={cells} today={today} value={cell.date} onPick={setSel} />
-        <Slip key={`${cell.date}${cell.title}`} area={area} cell={cell} today={today} ate={!!eaten} over={!!cell.pick && !inCap(cell.pick, cap)} onSwap={() => setOpen("swap")} onAte={ate} onUndo={() => eaten && s.removeMeal(eaten.id)} onWant={() => setOpen("want")} />
+        <div className="serve">
+          <Tray cells={cells} today={today} value={cell.date} onPick={setSel} />
+          <Bill cells={cells} town={name} mid={mid} next={addDays(monday, 7)} />
+        </div>
+        <Slip key={`${cell.date}${cell.title}`} area={area} cell={cell} today={today} ate={!!eaten} over={!!cell.pick && !inCap(cell.pick, cap)} usual={cell.pick && sameDish(cell.pick.dish.name, cell.pick.menu) ? mids[cell.pick.menu.id] : undefined} onSwap={() => setOpen("swap")} onAte={ate} onUndo={() => eaten && s.removeMeal(eaten.id)} onWant={() => setOpen("want")} />
         <button type="button" className="go" onClick={() => setOpen("send")}>팀 채팅에 보내기</button>
       </section>
-      <div className="sheet stack">
+      <div className="sheet wall stack">
+        {news}
         <section className="block post">
           <Paper area={area} cells={cells} office={saved.office} url={SITE.url + pathOf(area, monday, cells)} />
           <div className="chips">
@@ -99,6 +108,10 @@ export function Week({ area, board, brands, today: first, children }: { area: st
             <Office value={saved.office ?? ""} onChange={(office) => put({ ...saved, office: office || undefined })} />
           </div>
         </section>
+      </div>
+      {carte}
+      <div className="sheet plain stack">
+        <How area={area} board={board} cells={cells} skip={cell.date} found={cands.filter((c) => c.area === area)} />
         {children}
       </div>
       {open === "town" && <TownDialog now={area} onClose={close} />}
@@ -132,7 +145,7 @@ function SwapDialog({ cell, list, cap, onPick, onClose }: { cell: Cell; list: Ca
         </div>
         <ul className="swap">{shown.slice(0, 40).map((c) => (
           <li key={c.id}><button type="button" onClick={() => onPick(c)}><Food id={c.menu.id} size={60} /><span><strong>{c.dish.name}</strong>{c.shop.name} · AI {c.ais.length}개</span><b className="num">{noteOf(c)}</b></button></li>))}</ul>
-        <p className="src">출처 GenRank.com {[...new Map(list.map((c) => [c.ask.slug, c])).values()].map((c, i) => <span key={c.ask.slug}>{i > 0 && " · "}<a href={GR.question(c.ask)} target="_blank" rel="noopener">{askName(c.area, c.ask)} 질문</a></span>)} · {dayText(list[0].ask.week)} 주 측정</p>
+        <p className="src">출처 GenRank.com {[...new Map(list.map((c) => [c.ask.slug, c])).values()].map((c, i) => <span key={c.ask.slug}>{i > 0 && " · "}<a href={GR.question(c.ask.slug)} target="_blank" rel="noopener">{askName(c.area, c.ask)} 질문</a></span>)} · {dayText(list[0].ask.week)} 주 측정</p>
       </> : <p className="mute">이 날 바꿀 수 있는 다른 메뉴가 없어요. 한 끼 값을 올리거나 못 먹는 것을 줄여 보세요.</p>}
     </Dialog>
   );
@@ -140,13 +153,16 @@ function SwapDialog({ cell, list, cap, onPick, onClose }: { cell: Cell; list: Ca
 
 function SendDialog({ area, monday, cells, office, onSent, onClose }: { area: string; monday: string; cells: Cell[]; office?: string; onSent: () => void; onClose: () => void }) {
   const { say } = useStore();
-  const url = location.origin + pathOf(area, monday, cells);
+  const path = pathOf(area, monday, cells), url = location.origin + path, [card, setCard] = useState(true);
   const text = shareText(area, cells, url, office);
   const copy = async (what: string, done: string) => { try { await navigator.clipboard.writeText(what); say(done); onSent(); onClose(); } catch { say("복사하지 못했어요. 아래 글을 길게 눌러 복사해 주세요"); } };
   const send = async () => { try { await navigator.share({ text }); onSent(); onClose(); } catch { /* 보내기 창을 그냥 닫은 경우 */ } };
   return (
     <Dialog title="팀 채팅에 보내기" onClose={onClose}>
-      <pre className="memo">{text}</pre>
+      <div className="chat">
+        <pre>{text}</pre>
+        {card && <figure><img src={`${path}/opengraph-image`} width={1200} height={630} alt="글 아래에 함께 뜨는 식판 그림" onError={() => setCard(false)} /><figcaption>{areaName(area)} 점심 식단표 {weekText(cells)}</figcaption></figure>}
+      </div>
       <div className="maps">
         <button type="button" className="btn dark" onClick={() => void copy(text, "식단표를 복사했어요. 채팅창에 붙여 넣으세요")}>글 복사<Copy size={20} aria-hidden /></button>
         {typeof navigator.share === "function" ? <button type="button" className="btn red" onClick={() => void send()}>앱으로 보내기<Send size={20} aria-hidden /></button>

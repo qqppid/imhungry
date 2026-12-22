@@ -62,6 +62,16 @@ test("답변 읽는 규칙을 고치면 같은 주 것도 다시 받아 읽는�
   expect(await syncGenRank(db)).toMatchObject({ state: "done", left: 0, week: "2026-12-20" }); expect(reads()).toBe(n * 2);
   expect((await syncGenRank(db)).state).toBe("wait"); expect(reads()).toBe(n * 2);
 });
+test("셈하는 방법만 바뀌면 GenRank를 부르지 않고 저장해 둔 답변으로 다시 셈한다", async () => {
+  await syncGenRank(db); await db.query("DELETE FROM boards WHERE kind IN ('found', 'menu', 'kind')"); await db.query("UPDATE sync_state SET data = data || '{\"sums\": 0}'::jsonb");
+  const n = api.calls.length; expect(await syncGenRank(db)).toMatchObject({ state: "wait", saved: 1, left: 0 }); expect(api.calls.length).toBe(n);
+  expect((await db.query("SELECT 1 FROM boards WHERE kind = 'found'")).rows).toHaveLength(1);
+  expect(await syncGenRank(db)).toMatchObject({ state: "wait", saved: 0 }); expect(api.calls.length).toBe(n);
+});
+test("저장해 둔 옛 답변을 셈하지 못해도 새 답변은 받는다", async () => {
+  await db.query("INSERT INTO boards (kind, key, week, data) VALUES ('area', 'jeju', '2026-12-13', '{}'::jsonb)");
+  expect(await syncGenRank(db)).toMatchObject({ state: "done", left: 0, week: "2026-12-20", error: null }); expect((await board("jeju")).shops.length).toBeGreaterThan(5);
+});
 test("GenRank가 멈춰도 저장한 답변은 남고, 쉬었다가 다시 부른다", async () => {
   await syncGenRank(db); api.fail = true; vi.setSystemTime(new Date("2026-12-28T03:00:00Z"));
   const r = await syncGenRank(db);

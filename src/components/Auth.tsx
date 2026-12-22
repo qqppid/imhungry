@@ -49,7 +49,7 @@ export function Login() {
   return <Page title="로그인">
     <form onSubmit={submit}><Username bad={!!error} /><Password id="password" name="password" label="비밀번호" bad={!!error} />
       {error && <p className="err" role="alert">{error}</p>}<button className="btn dark wide" disabled={busy}>{busy ? "로그인 중" : "로그인"}</button></form>
-    <div className="between"><Link className="btn small" href="/signup">회원가입</Link><Link className="small" href="/reset">비밀번호 재설정</Link></div>
+    <div className="between"><Link className="btn small" href="/signup">회원가입</Link><Link className="small tap" href="/reset">비밀번호 재설정</Link></div>
   </Page>;
 }
 
@@ -81,7 +81,7 @@ export function Signup() {
       <button className="btn dark wide" disabled={busy}>{busy ? "가입 중" : "가입하기"}</button>
     </form>
     {kind === "guest" && meals.length > 0 && <p className="note"><span>이 브라우저의 식사 기록 {meals.length}개를 새 계정으로 옮겨요.</span></p>}
-    <Link className="small" href="/login">로그인</Link>
+    <Link className="small tap" href="/login">로그인</Link>
   </Page>;
 }
 

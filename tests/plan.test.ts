@@ -5,7 +5,7 @@ import { buildBoard, type Board } from "@/lib/board";
 import { addDays, fromKey } from "@/lib/date";
 import { SHARED, buildFound, isLunchPrice, median } from "@/lib/found";
 import { holiday } from "@/lib/holidays";
-import { eun, ro } from "@/lib/ko";
+import { eul, eun, ida, ro } from "@/lib/ko";
 import { CAPS, NO_WANT, capTier, cellsOf, each, exactWeek, firstCap, inCap, lunches, noteOf, planMonday, planWeek, priceText, rankFor, spareWeek, weekText } from "@/lib/plan";
 import { calendar, readPicks, sharePath, shareText } from "@/lib/share";
 import { result } from "../scripts/mock-answers.mjs";
@@ -75,6 +75,11 @@ describe("한 주 식단 짜기", () => {
     expect(cellsOf(days)[4]).toMatchObject({ title: "집에서 스테이크", note: "성탄절" });
     const no = planWeek("2026-12-21", gangnam, { ...NO_WANT, allergies: ["소고기"] }, "x")[4];
     expect(no.home?.allergens).not.toContain("소고기");
+  });
+  test("쉬는 날 집에서 먹는 메뉴는 같은 주 다른 날에 넣지 않는다", () => {
+    const xmas = "2026-12-21", home = (days: ReturnType<typeof planWeek>) => days[4].home!.id;
+    for (const [area, b] of boards) { const days = planWeek(xmas, lunches([b]), NO_WANT, area); expect(days.filter((d) => d.pick?.menu.id === home(days)), area).toEqual([]); }
+    for (let i = 0; i < 40; i++) expect(spareWeek(xmas, NO_WANT, {}, `s${i}`).map((m) => m.id)).not.toContain(home(planWeek(xmas, [], NO_WANT, "x")));
   });
   test("직접 고른 날은 그대로 두고 나머지만 다시 짠다", () => {
     const wed = addDays(MONDAY, 2), mine = gangnam.at(-1)!;
@@ -161,4 +166,5 @@ describe("동네끼리 견주기", () => {
 
 test("조사", () => {
   expect([eun("짬뽕"), eun("피자"), ro("비빔밥"), ro("돈가스"), ro("한정식"), ro("순대국밥 "), ro("갈비찜"), ro("나물")]).toEqual(["짬뽕은", "피자는", "비빔밥으로", "돈가스로", "한정식으로", "순대국밥 으로", "갈비찜으로", "나물로"]);
+  expect([eul("짬뽕"), eul("국수"), ida("강남"), ida("종로")]).toEqual(["짬뽕을", "국수를", "강남이에요", "종로예요"]);
 });

@@ -32,9 +32,12 @@ export const loadShop = cache(async (slug: string): Promise<{ board: Board; shop
   const shop = board?.shops.find((s) => s.slug === slug);
   return board && shop ? { board, shop } : null;
 });
-/** 예전에 저장한 것에는 rare가 없다 */
-export const loadFound = cache(async () => { const f = await latest<Found>("found", NATION); return f && { ...f, rare: f.rare ?? [] }; });
-export const loadMenuFound = cache((id: string) => latest<MenuFound>("menu", id));
+/** 예전에 셈해 둔 것에는 없는 칸이 있다. 다음에 답변을 확인할 때 다시 셈해 채운다. */
+export const loadFound = cache(async () => { const f = await latest<Omit<Found, "agree"> & Partial<Pick<Found, "agree">>>("found", NATION); return f && { ...f, agree: f.agree ?? { by: [], full: [] } }; });
+/** 메뉴마다 [중간값, 셈한 값의 수]. 식권에서 그 가게 값과 견준다. 예전에 셈한 것은 수를 몰라서 0으로 둔다. */
+export const loadMids = cache(async (): Promise<Record<string, [mid: number, n: number]>> => Object.fromEntries(
+  (await rows<{ key: string; mid: number | null; n: number | null; refs: number }>("SELECT DISTINCT ON (key) key, (data->>'mid')::int AS mid, (data->>'n')::int AS n, jsonb_array_length(data->'refs') AS refs FROM boards WHERE kind = 'menu' ORDER BY key, week DESC")).flatMap((r) => (r.mid && (r.n ?? r.refs) >= 5 ? [[r.key, [r.mid, r.n ?? 0]]] : []))));
+export const loadMenuFound = cache(async (id: string) => { const f = await latest<Omit<MenuFound, "n" | "all"> & Partial<MenuFound>>("menu", id); return f && { ...f, n: f.n ?? 0, all: f.all ?? [] }; });
 export const loadKind = cache((kind: string) => latest<KindFound>("kind", kind));
 /** 뽑기 점수에만 쓰므로 읽지 못해도 화면은 그대로 보여 준다 */
 export const loadSignals = cache(async (): Promise<Signals> => {

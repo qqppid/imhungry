@@ -4,7 +4,7 @@ import { AREAS, KINDS, NATION, questionSlug } from "@/lib/areas";
 import { NOT_PLACE, buildBoard, type Board, type GrResult } from "@/lib/board";
 import { addDays, measureDay } from "@/lib/date";
 import { RULES } from "@/lib/extract";
-import { buildFound } from "@/lib/found";
+import { SUMS, buildFound } from "@/lib/found";
 import { seoulToday } from "@/lib/plan";
 import type { Signals } from "@/lib/types";
 import type { Db } from "./db";
@@ -13,7 +13,7 @@ import type { Db } from "./db";
 const BASE = process.env.GENRANK_BASE_URL ?? "https://www.genrank.com/api/v2";
 
 export interface GrCategory { key: string; name_ko: string; level: number; parent_key: string | null; questions: number }
-interface GrRegion { slug: string; leaves: { key: string; published: boolean; weeks_measured?: number }[] }
+interface GrRegion { slug: string; leaves: { key: string }[] }
 interface GrRun { week_start: string; status: "running" | "completed" | "failed" }
 
 export class GrError extends Error {
@@ -119,14 +119,14 @@ export interface SyncState {
   places: Record<string, string[]>;
   /** 한 번에 물을 질문 수. 답이 늦으면 줄인다. */
   size: number;
-  /** 이 답변을 읽은 규칙 */
-  rules: number;
+  /** 이 답변을 읽은 규칙과, 동네끼리 견줄 때 쓴 셈 */
+  rules: number; sums: number;
   tried: string | null;
   /** 이때까지는 다시 부르지 않는다 */
   wait: string | null;
   error: string | null;
 }
-const FRESH: SyncState = { nation: null, region: null, left: [], places: {}, size: 40, rules: 0, tried: null, wait: null, error: null };
+const FRESH: SyncState = { nation: null, region: null, left: [], places: {}, size: 40, rules: 0, sums: 0, tried: null, wait: null, error: null };
 export interface SyncResult { state: "done" | "partial" | "busy" | "wait"; week: string | null; left: number; error: string | null; saved: number; next: string | null }
 
 export async function readSync(db: Db): Promise<SyncState & { busy: boolean }> {
@@ -173,23 +173,24 @@ async function syncNation(db: Db, before: number) {
 export function choosePlaces(regions: GrRegion[]): Record<string, string[]> {
   const by = new Map(regions.map((r) => [r.slug, r]));
   return Object.fromEntries(AREAS.map((a) => [a.slug, KINDS.flatMap((k) => {
-    const leaf = by.get(a.slug)?.leaves.find((l) => l.key === k.leaf);
-    return leaf ? [`${leaf.published ? "" : "-"}${k.key}`] : [];
+    return by.get(a.slug)?.leaves.some((l) => l.key === k.leaf) ? [k.key] : [];
   })] as const).filter(([, kinds]) => kinds.length));
 }
 const weekOf = (list: GrResult[]) => list.map((r) => r.week_start).filter((w) => w !== null).sort().at(-1);
-const asksOf = (s: SyncState, area: string) => s.places[area].map((k) => ({ hidden: k.startsWith("-"), slug: questionSlug(k.replace("-", "") as (typeof KINDS)[number]["key"], area) }));
+/** 예전에 저장한 상태에는 업종 앞에 -가 붙어 있기도 하다 */
+const asksOf = (s: SyncState, area: string) => s.places[area].map((k) => questionSlug(k.replace("-", "") as (typeof KINDS)[number]["key"], area));
 
-/** 받아 둔 동네를 모두 모아 발견 페이지와 메뉴별 가게 목록을 다시 셈한다 */
-export async function summarize(db: Db) {
+/** 받아 둔 동네를 모두 모아 동네끼리 견준 것과 메뉴별 가게 목록을 다시 셈한다. 셈할 답변이 없으면 false */
+export async function summarize(db: Db): Promise<boolean> {
   const { rows } = await db.query<{ data: Board }>("SELECT DISTINCT ON (key) data FROM boards WHERE kind = 'area' ORDER BY key, week DESC");
-  if (!rows.length) return;
+  if (!rows.length) return false;
   const { found, menus, kinds } = buildFound(rows.map((r) => r.data));
-  if (!found.week) return;
+  if (!found.week) return false;
   await putBoard(db, "found", NATION, found.week, found);
   for (const k of kinds) if (k.rows.length) await putBoard(db, "kind", k.kind, found.week, k);
   await db.query(`INSERT INTO boards (kind, key, week, data) SELECT 'menu', m->>'menu', $2, m FROM jsonb_array_elements($1::jsonb) m
     ON CONFLICT (kind, key, week) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`, [JSON.stringify(menus), found.week]);
+  return true;
 }
 
 const MIN = 60_000, HOUR = 60 * MIN;
@@ -206,15 +207,21 @@ export async function syncGenRank(db: Db, { budget = 45_000, force = false, firs
   await db.query("INSERT INTO sync_state (id) VALUES (1) ON CONFLICT DO NOTHING");
   const now = await readSync(db);
   const out = (state: SyncResult["state"], s: SyncState, saved = 0): SyncResult => ({ state, week: s.region ?? s.nation, left: s.left.length, error: s.error, saved, next: s.wait });
-  if (!force && now.rules === RULES && now.wait && Date.parse(now.wait) > Date.now()) return out(now.busy ? "busy" : "wait", now);
+  const rest = !force && now.rules === RULES && !!now.wait && Date.parse(now.wait) > Date.now();
+  if (rest && now.sums === SUMS) return out(now.busy ? "busy" : "wait", now);
   const { rows } = await db.query<{ data: Partial<SyncState> }>("UPDATE sync_state SET locked_until = now() + interval '90 seconds' WHERE id = 1 AND (locked_until IS NULL OR locked_until < now()) RETURNING data");
   if (!rows.length) return out("busy", now);
 
   const { busy: _, ...start } = now, s: SyncState = { ...start, ...rows[0].data, tried: new Date().toISOString(), error: null };
   let saved = 0;
   quota.left = Infinity; // 지난번에 본 값은 날이 바뀌면 틀리다
-  if (s.rules !== RULES) Object.assign(s, { rules: RULES, nation: null, region: null }); // 원문은 저장하지 않으니 같은 주라도 다시 받아 읽는다
   try {
+    // 셈하는 방법만 바뀌었으면 저장해 둔 답변으로 다시 셈하고, 쉬는 때라면 여기서 끝낸다. 옛 답변을 셈하지 못해도 새 답변은 받아야 하니 멈추지 않는다.
+    if (s.sums !== SUMS) {
+      if (await summarize(db).catch((e) => { console.error("다시 셈하지 못함", e); return false; })) saved++;
+      s.sums = SUMS; await store(db, s); if (rest) return out("wait", s, saved);
+    }
+    if (s.rules !== RULES) Object.assign(s, { rules: RULES, nation: null, region: null }); // 원문은 저장하지 않으니 같은 주라도 다시 받아 읽는다
     const nation = await newest("national");
     if (nation && nation !== s.nation) { await syncNation(db, end); s.nation = nation; saved++; await store(db, s); }
     const region = await newest("regional");
@@ -231,19 +238,19 @@ export async function syncGenRank(db: Db, { budget = 45_000, force = false, firs
       if (!take.length) throw new GrError("오늘 읽을 수 있는 질문을 다 씀", "QUOTA_EXCEEDED", 3 * 3600);
       const asks = take.flatMap((a) => asksOf(s, a));
       let results: GrResult[];
-      try { ({ results } = await patient(() => get<{ results: GrResult[] }>("/questions/results", { slugs: asks.map((a) => a.slug).join(",") }), end - 5000)); } catch (e) {
+      try { ({ results } = await patient(() => get<{ results: GrResult[] }>("/questions/results", { slugs: asks.join(",") }), end - 5000)); } catch (e) {
         // 답이 너무 늦으면 절반씩 나눠 묻는다. 한 동네(질문 넷)보다 작게는 나누지 않는다.
         if (!(e instanceof Error && e.name === "TimeoutError") || s.size <= 5) throw e;
         s.size = Math.ceil(s.size / 2); await store(db, s); continue;
       }
       // 여러 동네가 한꺼번에 비었으면 GenRank 쪽 문제다. 다 받은 것으로 치지 않고 나중에 다시 묻는다.
-      if (take.length > 1 && !weekOf(results)) throw new Error(`동네 답변이 비어 있음: ${asks[0].slug} 등 ${asks.length}개`);
+      if (take.length > 1 && !weekOf(results)) throw new Error(`동네 답변이 비어 있음: ${asks[0]} 등 ${asks.length}개`);
       for (const area of take) {
         try {
           const mine = results.filter((r) => r.question.slug.endsWith(`--${area}`));
           const week = weekOf(mine);
           if (!week) continue;
-          const board = buildBoard(area, mine, await lastBefore(db, area, week), asks.filter((a) => a.hidden).map((a) => a.slug));
+          const board = buildBoard(area, mine, await lastBefore(db, area, week));
           if (board.shops.length) { await putBoard(db, "area", area, week, board); saved++; }
         } catch (e) { console.error(`${area} 답변을 정리하지 못함`, e); }
       }

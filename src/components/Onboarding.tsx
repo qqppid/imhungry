@@ -35,12 +35,12 @@ export function Onboarding({ onClose, onDone }: { onClose: () => void; onDone: (
   return (
     <Dialog key="b" title="최근 식사를 알려주세요" onClose={onClose}>
       <p className="mute">비슷한 메뉴는 덜 추천해요. 기억나는 것만 입력해도 돼요.</p>
-      <div className="days" style={{ gridTemplateColumns: "1fr" }}>
+      <div className="ago">
         {missing.map((n) => eaten[n]
-          ? <div className="day" key={n} style={{ gridTemplateColumns: "58px 1fr auto", minHeight: 76 }}><b>{DAY_NAMES[n]}</b><ul style={{ gridRow: "auto", gridColumn: "auto" }}><li><Food id={eaten[n].menuId} size={52} />{eaten[n].name}</li></ul>
-              <button type="button" className="btn small white" onClick={() => { const { [n]: _, ...rest } = eaten; setEaten(rest); setAt(n); }}>변경</button></div>
+          ? <p key={n}><b>{DAY_NAMES[n]}</b><Food id={eaten[n].menuId} size={52} /><span>{eaten[n].name}</span>
+              <button type="button" className="btn small white" onClick={() => { const { [n]: _, ...rest } = eaten; setEaten(rest); setAt(n); }}>변경</button></p>
           : at === n ? <div key={n} className="block" style={{ gap: 10 }}><b className="label">{DAY_NAMES[n]} 점심</b><MealPicker id={`ago-${n}`} onPick={(name, menuId) => { const next = { ...eaten, [n]: { name, menuId } }; setEaten(next); setAt(missing.find((x) => !next[x]) ?? null); }} /></div>
-          : <button key={n} type="button" className="btn wide" style={{ justifyContent: "flex-start" }} onClick={() => setAt(n)}>{DAY_NAMES[n]} 점심 추가</button>)}
+          : <button key={n} type="button" className="btn wide" onClick={() => setAt(n)}>{DAY_NAMES[n]} 점심 추가</button>)}
       </div>
       <footer><button type="button" className="btn" onClick={() => setStep(0)}>이전</button><button type="button" className="btn red" onClick={() => finish(true)}>{Object.keys(eaten).length ? "추천받기" : "건너뛰기"}</button></footer>
     </Dialog>

@@ -7,47 +7,47 @@ import { LUCK, WEIGHTS, REST_DAYS } from "@/lib/recommend";
 import { SITE, pageMeta } from "@/lib/site";
 import { MODES } from "@/lib/types";
 
-export const metadata: Metadata = pageMeta("/about", "서비스 소개", "구내식당 없는 회사의 점심 식단표를 짜는 방법. AI 답변에서 가게와 메뉴와 값을 찾는 법, 뽑기 점수, 이용수칙.");
+export const metadata: Metadata = pageMeta("/about", "서비스 소개", "구내식당 없는 회사의 점심 식단표를 짜는 방법. AI 답변에서 가게와 메뉴와 값을 찾는 법, 뽑기 점수, 이용수칙.", { image: null });
+const RULES = [
+  ["답변에서 찾기", "답변 문장에서 가게마다 메뉴 이름, 값, 점심에 쉬는 요일을 찾아요. 적혀 있지 않은 값은 지어내지 않고 “값 모름”으로 남겨요. 메뉴 대신 가게에 “1만~2만 원대”라고만 적혀 있으면 그것을 보여 줘요. AI마다 값이 다르면 여럿이 말한 쪽을, 그래도 갈리면 비싼 쪽을 적어요."],
+  ["못 먹는 것 빼기", "못 먹는 것이 든 메뉴, 저녁 메뉴, 그날 점심에 쉬는 가게를 빼요."],
+  ["요일마다 담기", "고른 한 끼 값 안에서 요일마다 하나씩 넣어요. 여러 AI가 말하고 값이 적힌 메뉴가 먼저 들어가고, 한 주에 같은 가게나 비슷한 메뉴가 겹치지 않게 해요."],
+  ["수요일은 수다날", "급식의 ‘수다날’처럼 돈까스나 짜장면 같은 인기 메뉴를 앞세우고, 나눠 먹는 요리는 금요일로 미뤄요. 공휴일에는 집에서 해 먹을 메뉴를 넣어요."],
+] as const;
 export default function About() {
-  return <><div className="band"><h1>서비스 소개</h1></div><div className="sheet"><div className="prose">
-    <p>아임헝그리는 구내식당 없는 회사를 위한 점심 식단표예요. 동네를 고르면 월요일부터 금요일까지 어디서 무엇을 얼마에 먹을지 식판 한 장에 짜 드려요. 로그인 없이 쓸 수 있고, 가입하면 여러 기기에서 식사 기록을 볼 수 있어요.</p>
-    <h2>식단표를 짜는 방법</h2>
-    <p><a href="https://www.genrank.com" target="_blank" rel="noopener">GenRank.com</a>은 AI 여섯(ChatGPT, Claude, Gemini, 네이버 AI 브리핑, 네이버 AI탭, 구글 AI 개요)에게 “강남 한식 맛집 추천해 줘” 같은 질문을 매주 하고 답변을 기록하는 곳이에요. 아임헝그리는 동네 {AREAS.length}곳의 한식, 중식, 일식, 양식 답변을 받아 이렇게 써요.</p>
-    <ol>
-      <li>답변 문장에서 가게마다 메뉴 이름, 값, 점심에 쉬는 요일을 찾아요. 적혀 있지 않은 값은 지어내지 않고 “값 모름”으로 남겨요. 메뉴 대신 가게에 “1만~2만 원대”라고만 적혀 있으면 그것을 보여 줘요. AI마다 값이 다르면 여럿이 말한 쪽을, 그래도 갈리면 비싼 쪽을 적어요.</li>
-      <li>못 먹는 것이 든 메뉴, 저녁 메뉴, 그날 점심에 쉬는 가게를 빼요.</li>
-      <li>고른 한 끼 값 안에서 요일마다 하나씩 넣어요. 여러 AI가 말하고 값이 적힌 메뉴가 먼저 들어가고, 한 주에 같은 가게나 비슷한 메뉴가 겹치지 않게 해요.</li>
-      <li>수요일은 급식의 ‘수다날’처럼 돈까스나 짜장면 같은 인기 메뉴를 앞세우고, 나눠 먹는 요리는 금요일로 미뤄요. 공휴일에는 집에서 해 먹을 메뉴를 넣어요.</li>
-    </ol>
-    <p>새 답변이 나왔는지는 날마다 확인해요. 가게 화면에는 어느 AI가 뭐라고 했는지 문장을 그대로 옮기고, 그 질문의 GenRank.com 페이지를 이어 두었어요.</p>
-    <h2>값과 셈</h2>
-    <p>한 끼 중간값, “다른 동네의 몇 배”, 만 원 이하 목록은 아임헝그리가 답변 문장에서 직접 셈한 것이고 GenRank.com의 순위나 점수가 아니에요. “2인 30,000원”이나 “소 19,000원”처럼 한 사람 몫이 아닌 값과, 같은 메뉴 중간값의 두 배(쟁반이나 돌판 요리는 1.4배)가 넘는 값은 셈에서 빼요. AI가 많이 말했다고 더 맛있거나 잘 팔린다는 뜻도 아니에요. <Link href="/towns">동네별 점심</Link>에서 볼 수 있어요.</p>
-    <h2>뽑기 점수</h2>
-    <ul>
-      <li>메뉴 {MENUS.length}개 중 알레르기, 못 먹는 음식, 어제와 오늘 먹은 메뉴를 제외해요. 모든 모드에 똑같이 적용돼요.</li>
-      <li>남은 메뉴를 모드별 배점에 따라 100점 만점으로 계산해요.</li>
-      <li>최근 {REST_DAYS}일 안에 먹은 메뉴는 감점하고, 매일 결과가 달라지도록 최대 {LUCK}점을 무작위로 더해요.</li>
-      <li>상위 5개 중 하나를 추천해요. 점수가 높을수록 추천될 확률이 높아요.</li>
-    </ul>
-    <div style={{ overflowX: "auto" }}><table className="num"><thead><tr><th scope="col">구분</th><th scope="col">최근 식사</th><th scope="col">영양</th><th scope="col">AI 언급</th><th scope="col">취향</th><th scope="col">모드</th></tr></thead>
-      <tbody>{MODES.map((m) => <tr key={m}><th scope="row">{m}</th><td>{WEIGHTS[m].fresh}</td><td>{WEIGHTS[m].balance}</td><td>{WEIGHTS[m].ai}</td><td>{WEIGHTS[m].taste}</td><td>{WEIGHTS[m].mode}</td></tr>)}</tbody></table></div>
-    <p>AI 언급은 GenRank.com의 <a href={GR.category("places-dining")} target="_blank" rel="noopener">식당</a>과 <a href={GR.category("services-restaurant-brands")} target="_blank" rel="noopener">외식 프랜차이즈</a> 질문에서 그 메뉴를 말한 AI 수예요. 질문에 이미 나온 메뉴는 세지 않아요. “떡볶이 프랜차이즈 추천해 줘”처럼 메뉴를 콕 집은 질문은 AI 2개 이상이 똑같이 말한 가게를 보여 주는 데 써요. 데이터가 없는 주에는 AI 점수를 빼고 계산해요.</p>
-    <h2>유의사항</h2>
-    <ul>
+  return <><div className="band"><h1>구내식당 없는 회사의<br />점심 식단표</h1>
+    <p className="lead" style={{ marginTop: 14, maxWidth: "40em" }}>아임헝그리에서 동네를 고르면 월요일부터 금요일까지 어디서 무엇을 얼마에 먹을지 식판 한 장에 짜 드려요. 로그인 없이 쓸 수 있고, 가입하면 여러 기기에서 식사 기록을 볼 수 있어요.</p></div>
+  <div className="sheet"><div className="doc">
+    <section><h2>식단표를 짜는 방법</h2><div>
+      <p><a href="https://www.genrank.com" target="_blank" rel="noopener">GenRank.com</a>은 AI 여섯(ChatGPT, Claude, Gemini, 네이버 AI 브리핑, 네이버 AI탭, 구글 AI 개요)에게 “강남 한식 맛집 추천해 줘” 같은 질문을 매주 하고 답변을 기록하는 곳이에요. 아임헝그리는 동네 {AREAS.length}곳의 한식, 중식, 일식, 양식 답변을 받아 이렇게 써요.</p>
+      <ol className="steps">{RULES.map(([name, text]) => <li key={name}><div><h3>{name}</h3><p>{text}</p></div></li>)}</ol>
+      <p>새 답변이 나왔는지는 날마다 확인해요. 가게 화면에는 어느 AI가 뭐라고 했는지 문장을 그대로 옮기고, 그 질문의 GenRank.com 페이지를 이어 두었어요.</p></div></section>
+    <section><h2>값과 셈</h2><div>
+      <p>한 끼 중간값, “다른 동네의 몇 배”, 만 원 이하 목록, 몇 개의 AI가 말했는지 센 수는 아임헝그리가 답변 문장에서 직접 셈한 것이고 GenRank.com의 순위나 점수가 아니에요. “2인 30,000원”이나 “소 19,000원”처럼 한 사람 몫이 아닌 값과, 같은 메뉴 중간값의 두 배(쟁반이나 돌판 요리는 1.4배)가 넘는 값은 셈에서 빼요. AI가 많이 말했다고 더 맛있거나 잘 팔린다는 뜻도 아니에요.</p>
+      <p><Link className="btn" href="/towns">전국 점심값 지도 보기</Link></p></div></section>
+    <section><h2>뽑기 점수</h2><div>
+      <ul>
+        <li>메뉴 {MENUS.length}개 중 알레르기, 못 먹는 음식, 어제와 오늘 먹은 메뉴를 제외해요. 모든 모드에 똑같이 적용돼요.</li>
+        <li>남은 메뉴를 모드별 배점에 따라 100점 만점으로 계산해요.</li>
+        <li>최근 {REST_DAYS}일 안에 먹은 메뉴는 감점하고, 매일 결과가 달라지도록 최대 {LUCK}점을 무작위로 더해요.</li>
+        <li>상위 5개 중 하나를 추천해요. 점수가 높을수록 추천될 확률이 높아요.</li>
+      </ul>
+      <div style={{ overflowX: "auto" }}><table className="num"><thead><tr><th scope="col">구분</th><th scope="col">최근 식사</th><th scope="col">영양</th><th scope="col">AI 언급</th><th scope="col">취향</th><th scope="col">모드</th></tr></thead>
+        <tbody>{MODES.map((m) => <tr key={m}><th scope="row">{m}</th><td>{WEIGHTS[m].fresh}</td><td>{WEIGHTS[m].balance}</td><td>{WEIGHTS[m].ai}</td><td>{WEIGHTS[m].taste}</td><td>{WEIGHTS[m].mode}</td></tr>)}</tbody></table></div>
+      <p>AI 언급은 GenRank.com의 <a href={GR.category("places-dining")} target="_blank" rel="noopener">식당</a>과 <a href={GR.category("services-restaurant-brands")} target="_blank" rel="noopener">외식 프랜차이즈</a> 질문에서 그 메뉴를 말한 AI 수예요. 질문에 이미 나온 메뉴는 세지 않아요. “떡볶이 프랜차이즈 추천해 줘”처럼 메뉴를 콕 집은 질문은 AI 2개 이상이 똑같이 말한 가게를 보여 주는 데 써요. 데이터가 없는 주에는 AI 점수를 빼고 계산해요.</p></div></section>
+    <section><h2>유의사항</h2><div><ul>
       <li>AI 답변에 적힌 가게, 값, 쉬는 날은 실제와 다를 수 있어요. 가기 전에 지도에서 확인하세요.</li>
       <li>식단표의 알레르기 번호는 그 음식의 흔한 재료로 어림한 거예요. 가게와 제품마다 다르니 주문 전에 꼭 물어보세요.</li>
       <li>영양 정보와 재료는 1인분 추정치예요. 의료·영양 상담을 대신하지 않아요.</li>
       <li>조리법과 음식 그림의 초안은 AI 코딩 도구 Claude Code로 만들었어요.</li>
-    </ul>
-    <h2 id="rules">이용수칙</h2>
-    <ul>
+    </ul></div></section>
+    <section id="rules"><h2>이용수칙</h2><div><ul>
       <li>만 14세 이상만 가입할 수 있어요.</li>
       <li>계정은 본인만 사용하고, 복구 코드는 따로 보관하세요. 비밀번호와 복구 코드를 모두 잃어버리면 계정을 복구할 수 없어요.</li>
       <li>다른 사람의 계정 사용, 자동화된 대량 요청, 보안 우회 시도는 금지해요.</li>
       <li>알레르기가 있다면 추천 메뉴도 먹기 전에 재료를 확인하세요.</li>
     </ul>
-    <p>자세한 내용은 <Link href="/terms">이용약관</Link>과 <Link href="/privacy">개인정보 처리방침</Link>을 확인하세요.</p>
-    <h2>만든 사람</h2>
-    <p>made by {SITE.maker}<br />blog : <a href={SITE.blog} target="_blank" rel="noopener">{SITE.blog}</a><br />code : <a href={SITE.repo} target="_blank" rel="noopener">{SITE.repo}</a></p>
+    <p>자세한 내용은 <Link href="/terms">이용약관</Link>과 <Link href="/privacy">개인정보 처리방침</Link>을 확인하세요.</p></div></section>
+    <section><h2>만든 사람</h2><div><p>made by {SITE.maker}<br />blog : <a href={SITE.blog} target="_blank" rel="noopener">{SITE.blog}</a><br />code : <a href={SITE.repo} target="_blank" rel="noopener">{SITE.repo}</a></p></div></section>
   </div></div></>;
 }
