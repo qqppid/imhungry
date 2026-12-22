@@ -88,3 +88,5 @@ Source: [GenRank.com](https://www.genrank.com)
 ## 글꼴
 
 [Black Han Sans](https://fonts.google.com/specimen/Black+Han+Sans), [Pretendard](https://github.com/orioncactus/pretendard) (SIL Open Font License 1.1)
+
+made by qqppid and claude
