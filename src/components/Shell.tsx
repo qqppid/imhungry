@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { Mark } from "./Logo";
 import { StoreProvider, useStore } from "./store";
+import { SITE } from "@/lib/site";
 
 const TABS = [["/", "오늘", Soup], ["/menu", "메뉴", UtensilsCrossed], ["/log", "기록", CalendarDays], ["/report", "리포트", ChartColumn], ["/settings", "설정", Settings2]] as const;
 
@@ -39,8 +40,8 @@ function Frame({ children }: { children: ReactNode }) {
       {kind === "demo" && <div className="demo"><span>체험 중이야. 30일 치 예시 기록이 들어 있고, 창을 닫으면 사라져.</span><button type="button" onClick={async () => { await endDemo(); router.push("/"); }}>체험 끝내기</button></div>}
       <main className={clear ? "under" : ""}>{children}</main>
       <footer className="foot">
-        <nav aria-label="안내"><Link href="/about">아임헝그리 소개</Link><Link href="/demo">체험하기</Link><Link href="/terms">이용약관</Link><Link href="/privacy"><b>개인정보 처리방침</b></Link></nav>
-        <p>AI 언급 데이터 <a href="https://www.genrank.com" target="_blank" rel="noopener">Source: GenRank.com</a></p>
+        <nav aria-label="안내"><Link href="/about">아임헝그리 소개</Link><Link href="/demo">체험하기</Link><Link href="/about#rules">이용수칙</Link><Link href="/terms">이용약관</Link><Link href="/privacy"><b>개인정보 처리방침</b></Link></nav>
+        <p>AI 언급 데이터 <a href="https://www.genrank.com" target="_blank" rel="noopener">Source: GenRank.com</a><br />made by {SITE.maker} · blog : <a href={SITE.blog} target="_blank" rel="noopener">{SITE.blog}</a></p>
       </footer>
       <nav className="tabs" aria-label="주요 화면">{TABS.map(([href, name, Icon]) => <Link key={href} href={href} aria-current={on(href) && "page"}><Icon size={24} aria-hidden />{name}</Link>)}</nav>
       <div role="status" aria-live="polite">{toast && (

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { MENUS } from "@/data/menus";
 import { LUCK, WEIGHTS, REST_DAYS } from "@/lib/recommend";
+import { SITE } from "@/lib/site";
 import { MODES } from "@/lib/types";
 
 export const metadata: Metadata = { title: "소개", description: "아임헝그리가 메뉴를 고르는 방법과 쓰는 데이터를 설명해." };
@@ -21,6 +22,17 @@ export default function About() {
     <p><a href="https://www.genrank.com" target="_blank" rel="noopener">Source: GenRank.com</a></p>
     <h2>믿어도 되는 만큼만</h2>
     <ul><li>영양 정보와 재료는 흔한 1인분 기준 대략값이야.</li><li>알레르기는 우리 재료표로만 걸러. 가게와 제품마다 다르니 먹기 전에 확인해줘.</li><li>조리법과 그림은 AI 코딩 도구 Claude Code로 초안을 만들었어.</li><li>의료나 영양 상담을 대신하지 않아.</li></ul>
+    <h2 id="rules">이용수칙</h2>
+    <ul>
+      <li>알레르기가 있으면 설정에 먼저 등록해. 등록했더라도 먹기 전에 가게나 포장지에서 한 번 더 확인해.</li>
+      <li>추천은 참고만 해. 몸이 안 좋거나 식단을 관리받고 있다면 의사나 영양사 말이 먼저야.</li>
+      <li>계정은 본인만 쓰고 복구 코드는 따로 적어둬. 이메일을 받지 않아서 비밀번호와 복구 코드를 모두 잃으면 되찾을 수 없어.</li>
+      <li>다른 사람 계정을 쓰거나, 자동 프로그램으로 요청을 쏟아붓거나, 보안을 뚫으려고 하지 마.</li>
+      <li>가입은 만 14세 이상만 할 수 있어.</li>
+    </ul>
+    <p>정식 내용은 <Link href="/terms">이용약관</Link>과 <Link href="/privacy">개인정보 처리방침</Link>에 있어.</p>
+    <h2>만든 사람</h2>
+    <p>made by {SITE.maker}<br />blog : <a href={SITE.blog} target="_blank" rel="noopener">{SITE.blog}</a></p>
     <p><Link className="btn dark" href="/">점심 고르러 가기</Link></p>
   </div></div></>;
 }
