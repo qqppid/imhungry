@@ -1,10 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { MENU_BY_ID } from "@/data/menus";
+import { jajangSurvey } from "@/data/survey";
 import { AREAS, KINDS, TILES } from "@/lib/areas";
 import { buildBoard, type Board } from "@/lib/board";
-import { buildFound, median, priceStep } from "@/lib/found";
+import { buildFound, isLunchPrice, median, priceStep } from "@/lib/found";
 import { marks } from "@/lib/marks";
-import { newsOf, standing } from "@/lib/news";
+import { headlines, heads, newsOf, standing } from "@/lib/news";
 import { bill, dayCount, each, lunches, sameDish } from "@/lib/plan";
 import { result } from "../scripts/mock-answers.mjs";
 
@@ -69,6 +70,29 @@ test("AI들이 같은 가게를 얼마나 말했는지 센다", () => {
   const { by, full } = found.agree;
   expect(by.reduce((a, b) => a + b, 0)).toBe(found.shops); expect(by[0]).toBe(0); expect(found.shops).toBe([...boards.values()].reduce((n, b) => n + b.shops.length, 0));
   for (const r of full) { const s = boards.get(r.area)!.shops.find((x) => x.slug === r.shop)!; expect(s.ais.length).toBe(boards.get(r.area)!.ais.length); }
+});
+describe("동네를 모아 셈한 전국 소식", () => {
+  test("짜장면 값은 같은 시·도의 조사 평균과 견준다", () => {
+    expect(AREAS.filter((a) => jajangSurvey(a.slug) === null).map((a) => a.slug)).toEqual(["sejong"]); // 조사표에 없는 곳
+    const j = found.jajang!, mean = j.all.reduce((a, b) => a + b, 0) / j.n;
+    const priced = (name: string) => [...boards.values()].flatMap((b) => b.shops.flatMap((s) => s.dishes.filter((d) => d.name === name && isLunchPrice(d, s)).map((d) => d.price!)));
+    expect(j.all).toHaveLength(j.n); expect(j.mean).toBe(Math.round(mean)); expect([j.low.price, j.high.price]).toEqual([j.all[0], j.all.at(-1)]);
+    expect(j.over).toBeLessThanOrEqual(j.n); expect(j.fancy).toEqual({ n: priced("간짜장").length, mid: median(priced("간짜장")) }); // 간짜장은 짜장면과 섞지 않는다
+    expect(buildFound([...boards.values()].slice(0, 3)).found.jajang).toBeNull(); // 값이 열 개도 안 되면 말하지 않는다
+  });
+  test("AI마다 말한 가게와 값을 적은 가게를 센다", () => {
+    expect(found.told.reduce((n, t) => n + t.shops, 0)).toBe([...boards.values()].reduce((n, b) => n + b.shops.reduce((m, s) => m + s.ais.length, 0), 0));
+    expect(found.told.filter((t) => !t.priced).map((t) => t.ai).sort()).toEqual(["Claude", "Gemini"]); // 지어낸 답변에서 이 둘은 값을 적지 않는다
+    const share = found.told.map((t) => t.priced / t.shops); expect(share).toEqual([...share].sort((a, b) => b - a)); expect(share.every((s) => s <= 1)).toBe(true);
+  });
+  test("제목은 숫자에 맞춰 바뀌고, 셈하지 못한 것은 걸지 않는다", () => {
+    const j = (mean: number, survey: number) => heads.jajang({ ...found.jajang!, mean, survey }), t = (...n: number[]) => heads.told(n.map((priced, i) => ({ ai: `${i}`, shops: 100, priced })));
+    expect([j(7071, 7365), j(7360, 7365), j(9000, 7400), j(6000, 7400)]).toEqual(["AI가 적은 짜장면 값, 국가 조사와 300원 차이", "AI가 적은 짜장면 값, 국가 조사와 같아요", "AI가 적은 짜장면 값, 국가 조사보다 1,600원 비싸요", "AI가 적은 짜장면 값, 국가 조사보다 1,400원 싸요"]);
+    expect([t(57, 30, 7, 4, 4, 0), t(50, 40, 30, 30, 5, 5), t(9, 5, 0, 0, 0, 0)]).toEqual(["값까지 적어 주는 AI는 여섯 가운데 둘뿐", "AI 여섯 가운데 넷은 값까지 적어요", "가게는 말해도 값은 잘 안 적어요"]);
+    expect([heads.rest({ shops: 200, by: [0, 101, 60, 30, 20, 5] }), heads.rest({ shops: 200, by: [0, 40, 70, 30, 20, 5] })]).toEqual(["평일에 쉬는 집, 절반은 월요일", "평일에 쉬는 집, 가장 많은 날은 화요일"]);
+    const list = headlines(found); expect(list.map((h) => h.to)).toEqual(expect.arrayContaining(["jajang", "told"])); expect(newsOf("seoul-gangnam", boards.get("seoul-gangnam")!, null, found).nation).toEqual(list);
+    expect(headlines({ ...found, jajang: null, told: [], rest: { shops: 3, by: [0, 3, 0, 0, 0, 0] }, agree: { ...found.agree, full: [] } })).toEqual([]); expect(newsOf("seoul-gangnam", boards.get("seoul-gangnam")!, null, null).nation).toEqual([]);
+  });
 });
 test("메뉴의 중간값은 함께 저장한 값들의 한가운데다", () => {
   for (const m of menus) { expect(m.n).toBe(m.all.length); expect(m.all).toEqual([...m.all].sort((a, b) => a - b)); expect(m.mid).toBe(m.n >= 3 ? median(m.all) : null); }

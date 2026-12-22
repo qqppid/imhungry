@@ -62,6 +62,25 @@ export async function trayImage({ town, lines = ["점심", "식단표"], note, c
   );
 }
 
+/** 점심 방송: 벽에 건 모니터에 그날 메뉴와 자막 */
+export async function airImage({ town, cell }: { town: string; cell: Cell }) {
+  const pic = await food(cell.menu?.id), body = { display: "flex", fontFamily: "Body" };
+  return page(
+    <Side key="side" town={town} lines={["점심", "방송"]} note="평일 11시 50분에 종을 치고 읽어 줘요" />,
+    <div key="tv" style={{ display: "flex", flexDirection: "column", flex: 1, padding: "18px 18px 0", borderRadius: 44, background: C.ink }}>
+      <div style={{ display: "flex", flex: 1, alignItems: "center", gap: 26, padding: "0 26px", borderRadius: 28, background: "#fff3c9" }}>
+        <img src={pic} width={300} height={300} alt="" />
+        <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
+          <div style={{ ...body, fontSize: 28 }}>{cell.day}요일 점심</div>
+          <div style={{ display: "flex", fontSize: cell.title.length > 7 ? 50 : 66, lineHeight: 1.14, margin: "8px 0 10px", wordBreak: "keep-all" }}>{cell.title}</div>
+          <div style={{ ...body, fontSize: 32 }}>{cell.note}</div>
+        </div>
+      </div>
+      <div style={{ ...body, justifyContent: "center", padding: "24px 24px 30px", color: "#fff", fontSize: 30 }}>딩동댕동, {town} 점심 방송입니다.</div>
+    </div>,
+  );
+}
+
 /** 메뉴와 값을 적은 차림표. 줄이 적으면 음식 그림을 크게 곁들인다. */
 export async function listImage({ town, lines, note, rows, menu }: { town?: string; lines: string[]; note: string; rows: { name: string; sub?: string; value: string; menu?: string | null }[]; menu?: string | null }) {
   const few = rows.slice(0, 5), roomy = few.length > 0 && few.length < 4, pics = roomy ? await Promise.all(few.map((r) => food(r.menu ?? menu))) : [], one = menu ? await food(menu) : null;

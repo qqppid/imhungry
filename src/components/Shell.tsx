@@ -6,6 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Going } from "./Going";
 import { Mark, TrayIcon } from "./Logo";
 import { StoreProvider, useStore } from "./store";
+import { Out } from "./ui";
 import { SITE } from "@/lib/site";
 import type { Signals } from "@/lib/types";
 
@@ -48,7 +49,7 @@ function Frame({ children }: { children: ReactNode }) {
       <main className={clear ? "under" : ""}>{children}</main>
       <footer className="foot">
         <nav aria-label="안내"><Link href="/about">서비스 소개</Link><Link href="/demo">체험하기</Link><Link href="/about#rules">이용수칙</Link><Link href="/terms">이용약관</Link><Link href="/privacy"><b>개인정보 처리방침</b></Link></nav>
-        <p>가게·메뉴·값은 AI 답변에서 옮겼어요. <a href="https://www.genrank.com" target="_blank" rel="noopener">출처: GenRank.com</a><br />made by {SITE.maker} · blog : <a href={SITE.blog} target="_blank" rel="noopener">{SITE.blog}</a></p>
+        <p>가게·메뉴·값은 AI 답변에서 옮겼어요. <Out href="https://www.genrank.com">출처: GenRank.com</Out><br />made by {SITE.maker} · blog : <a href={SITE.blog} target="_blank" rel="noopener">{SITE.blog}</a></p>
       </footer>
       <nav className="tabs" aria-label="주요 화면">{links.map((l) => <Link key={l.name} href={l.href} aria-current={l.on}><l.Icon size={24} aria-hidden />{l.name}</Link>)}</nav>
       <Going />

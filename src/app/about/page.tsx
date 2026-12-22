@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { MENUS } from "@/data/menus";
+import { SURVEY } from "@/data/survey";
+import { ON_AIR } from "@/lib/air";
 import { AREAS } from "@/lib/areas";
 import { GR } from "@/lib/plan";
 import { LUCK, WEIGHTS, REST_DAYS } from "@/lib/recommend";
 import { SITE, pageMeta } from "@/lib/site";
 import { MODES } from "@/lib/types";
+import { Out } from "@/components/ui";
 
 export const metadata: Metadata = pageMeta("/about", "서비스 소개", "구내식당 없는 회사의 점심 식단표를 짜는 방법. AI 답변에서 가게와 메뉴와 값을 찾는 법, 뽑기 점수, 이용수칙.", { image: null });
 const RULES = [
@@ -19,11 +22,13 @@ export default function About() {
     <p className="lead" style={{ marginTop: 14, maxWidth: "40em" }}>아임헝그리에서 동네를 고르면 월요일부터 금요일까지 어디서 무엇을 얼마에 먹을지 식판 한 장에 짜 드려요. 로그인 없이 쓸 수 있고, 가입하면 여러 기기에서 식사 기록을 볼 수 있어요.</p></div>
   <div className="sheet"><div className="doc">
     <section><h2>식단표를 짜는 방법</h2><div>
-      <p><a href="https://www.genrank.com" target="_blank" rel="noopener">GenRank.com</a>은 AI 여섯(ChatGPT, Claude, Gemini, 네이버 AI 브리핑, 네이버 AI탭, 구글 AI 개요)에게 “강남 한식 맛집 추천해 줘” 같은 질문을 매주 하고 답변을 기록하는 곳이에요. 아임헝그리는 동네 {AREAS.length}곳의 한식, 중식, 일식, 양식 답변을 받아 이렇게 써요.</p>
+      <p><Out href="https://www.genrank.com">GenRank.com</Out>은 AI 여섯(ChatGPT, Claude, Gemini, 네이버 AI 브리핑, 네이버 AI탭, 구글 AI 개요)에게 “강남 한식 맛집 추천해 줘” 같은 질문을 매주 하고 답변을 기록하는 곳이에요. 아임헝그리는 동네 {AREAS.length}곳의 한식, 중식, 일식, 양식 답변을 받아 이렇게 써요.</p>
       <ol className="steps">{RULES.map(([name, text]) => <li key={name}><div><h3>{name}</h3><p>{text}</p></div></li>)}</ol>
-      <p>새 답변이 나왔는지는 날마다 확인해요. 가게 화면에는 어느 AI가 뭐라고 했는지 문장을 그대로 옮기고, 그 질문의 GenRank.com 페이지를 이어 두었어요.</p></div></section>
+      <p>새 답변이 나왔는지는 날마다 확인해요. 가게 화면에는 어느 AI가 뭐라고 했는지 문장을 그대로 옮기고, 그 질문의 GenRank.com 페이지를 이어 두었어요.</p>
+      <p>식판 아래 “방송 듣기”를 누르면 그날 점심을 구내방송처럼 읽어 줘요. “크게 보기”를 사무실 모니터에 띄워 두면 평일 {ON_AIR}에 종을 치고 읽어요. 목소리는 쓰고 있는 기기에 들어 있는 것이에요.</p></div></section>
     <section><h2>값과 셈</h2><div>
       <p>한 끼 중간값, “다른 동네의 몇 배”, 만 원 이하 목록, 몇 개의 AI가 말했는지 센 수는 아임헝그리가 답변 문장에서 직접 셈한 것이고 GenRank.com의 순위나 점수가 아니에요. “2인 30,000원”이나 “소 19,000원”처럼 한 사람 몫이 아닌 값과, 같은 메뉴 중간값의 두 배(쟁반이나 돌판 요리는 1.4배)가 넘는 값은 셈에서 빼요. AI가 많이 말했다고 더 맛있거나 잘 팔린다는 뜻도 아니에요.</p>
+      <p>전국 점심 소식에서 짜장면 값과 견준 국가 조사는 한국소비자원 <Out href={SURVEY.url}>참가격 외식비</Out>에 실린 국가데이터처의 시·도별 평균({SURVEY.month})이에요.</p>
       <p><Link className="btn" href="/towns">전국 점심값 지도 보기</Link></p></div></section>
     <section><h2>뽑기 점수</h2><div>
       <ul>
@@ -34,7 +39,7 @@ export default function About() {
       </ul>
       <div style={{ overflowX: "auto" }}><table className="num"><thead><tr><th scope="col">구분</th><th scope="col">최근 식사</th><th scope="col">영양</th><th scope="col">AI 언급</th><th scope="col">취향</th><th scope="col">모드</th></tr></thead>
         <tbody>{MODES.map((m) => <tr key={m}><th scope="row">{m}</th><td>{WEIGHTS[m].fresh}</td><td>{WEIGHTS[m].balance}</td><td>{WEIGHTS[m].ai}</td><td>{WEIGHTS[m].taste}</td><td>{WEIGHTS[m].mode}</td></tr>)}</tbody></table></div>
-      <p>AI 언급은 GenRank.com의 <a href={GR.category("places-dining")} target="_blank" rel="noopener">식당</a>과 <a href={GR.category("services-restaurant-brands")} target="_blank" rel="noopener">외식 프랜차이즈</a> 질문에서 그 메뉴를 말한 AI 수예요. 질문에 이미 나온 메뉴는 세지 않아요. “떡볶이 프랜차이즈 추천해 줘”처럼 메뉴를 콕 집은 질문은 AI 2개 이상이 똑같이 말한 가게를 보여 주는 데 써요. 데이터가 없는 주에는 AI 점수를 빼고 계산해요.</p></div></section>
+      <p>AI 언급은 GenRank.com의 <Out href={GR.category("places-dining")}>식당</Out>과 <Out href={GR.category("services-restaurant-brands")}>외식 프랜차이즈</Out> 질문에서 그 메뉴를 말한 AI 수예요. 질문에 이미 나온 메뉴는 세지 않아요. “떡볶이 프랜차이즈 추천해 줘”처럼 메뉴를 콕 집은 질문은 AI 2개 이상이 똑같이 말한 가게를 보여 주는 데 써요. 데이터가 없는 주에는 AI 점수를 빼고 계산해요.</p></div></section>
     <section><h2>유의사항</h2><div><ul>
       <li>AI 답변에 적힌 가게, 값, 쉬는 날은 실제와 다를 수 있어요. 가기 전에 지도에서 확인하세요.</li>
       <li>식단표의 알레르기 번호는 그 음식의 흔한 재료로 어림한 거예요. 가게와 제품마다 다르니 주문 전에 꼭 물어보세요.</li>

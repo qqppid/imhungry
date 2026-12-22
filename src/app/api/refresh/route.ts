@@ -21,10 +21,10 @@ export const POST = route(async (req, db) => {
   const have = first ? await newestBoard(db, first) : null;
   if (have && have > (week ?? "")) {
     await limit(db, "stale", 1, 60).then(() => revalidatePath("/", "layout"), () => {});
-    return { state: "done", left: 0, saved: true, failed: false, next: null };
+    return { state: "done", left: 0, saved: true, failed: false, why: null, next: null };
   }
   if (!process.env.GENRANK_API_KEY) throw new ApiError(503, "지금은 새 답변을 받을 수 없어요");
   const r = await syncGenRank(db, { first });
   if (r.saved) revalidatePath("/", "layout");
-  return { state: r.state, left: r.left, saved: r.saved > 0, failed: !!r.error, next: r.next };
+  return { state: r.state, left: r.left, saved: r.saved > 0, failed: !!r.error, why: r.why, next: r.next };
 });

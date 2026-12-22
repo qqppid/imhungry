@@ -12,6 +12,7 @@
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
+    "check:screens": "node scripts/check-screens.mjs",
     "art": "node scripts/build-food-art.mjs",
     "genrank:check": "node --env-file-if-exists=.env.local scripts/genrank-check.mjs"
   },

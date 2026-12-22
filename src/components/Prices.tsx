@@ -3,7 +3,7 @@ import { areaName, kindOf } from "@/lib/areas";
 import type { Ask, Board, Dish, Shop } from "@/lib/board";
 import { atNight, type Ref } from "@/lib/found";
 import { GR, dayText, each, priceText } from "@/lib/plan";
-import { Food } from "./ui";
+import { Food, Out } from "./ui";
 
 export interface Row { slug: string; shop: string; dish: string; /** 그림을 빌려 올 등록 메뉴 */ menu?: string | null; price?: number; upto?: number; per?: string; area?: string; ais?: number; night?: boolean; /** 줄마다 다른 질문에서 왔을 때 */ ask?: Pick<Ask, "slug" | "week" | "kind"> }
 export const shopPath = (slug: string) => `/shop/${encodeURIComponent(slug)}`;
@@ -19,7 +19,7 @@ export function PriceRows({ rows, pic }: { rows: Row[]; /** 줄마다 음식 그
         {pic && <Food id={r.menu} size={60} />}
         <Link href={shopPath(r.slug)} prefetch={false}><b>{r.dish}</b><i /><em className="num">{r.price ? priceText(r) : "값 모름"}</em></Link>
         <small>{r.area && `${areaName(r.area)} `}{r.shop}{r.night && " · 저녁에만"}{r.ais ? ` · AI ${r.ais}개` : ""}
-          {r.ask && <> · <a href={GR.question(r.ask.slug)} target="_blank" rel="noopener">GenRank {kindOf(r.ask.kind ?? "")?.name ?? ""} 질문</a> <span className="nb">{dayText(r.ask.week)} 주</span></>}</small>
+          {r.ask && <> · <Out href={GR.question(r.ask.slug)}>GenRank {kindOf(r.ask.kind ?? "")?.name ?? ""} 질문</Out> <span className="nb">{dayText(r.ask.week)} 주</span></>}</small>
       </li>))}
     </ul>
   );

@@ -7,7 +7,7 @@ import { AREAS } from "./areas";
  * AI 여섯 곳이 표, 목록, 이어 쓴 문장으로 저마다 다르게 답해서 줄마다 "지금 누구 얘기인가"를 따라간다.
  */
 /** 읽는 규칙을 고치면 하나 올린다. 저장해 둔 답변도 새 규칙으로 다시 받는다. */
-export const RULES = 5;
+export const RULES = 6;
 export interface Named { slug: string; name: string }
 export interface FoundDish {
   name: string; price: number | null; upto: number | null;

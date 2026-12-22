@@ -8,6 +8,7 @@ import { ro } from "@/lib/ko";
 import { CAPS, CAP_NAME, GR, capTier, cellsOf, dayText, each, firstCap, inCap, lunches, noteOf, planMonday, planWeek, rankFor, sameDish, spareWeek, weekText, type Cand, type Cell } from "@/lib/plan";
 import { calendar, sharePath, shareText } from "@/lib/share";
 import { SITE } from "@/lib/site";
+import { AirBar, AirRoom } from "./Air";
 import { Bill } from "./Bill";
 import { Fresh } from "./Fresh";
 import { How } from "./How";
@@ -15,7 +16,7 @@ import { Slip } from "./Slip";
 import { useStore } from "./store";
 import { TownDialog } from "./Town";
 import { Paper, Tray, askName } from "./Tray";
-import { Dialog, Food, Seg, menuIdOf } from "./ui";
+import { Dialog, Food, Out, Seg, menuIdOf } from "./ui";
 import { WantDialog } from "./Wants";
 
 const KEY = "ih:week:v1";
@@ -31,9 +32,9 @@ export function keepPicks(area: string, monday: string, picks: Record<string, st
   write({ ...s, weeks: { ...Object.fromEntries(Object.entries(s.weeks).filter(([x]) => x.split("|")[1] >= monday)), [k]: { ...s.weeks[k], ...picks } } });
 }
 
-export function Week({ area, board, brands, today: first, mid, mids, news, carte, children }: {
-  area: string; board: Board | null; brands: Board | null; today: string; /** 이 동네 한 끼 중간값 */ mid: number | null; /** 메뉴 → [중간값, 셈한 값의 수] */ mids: Record<string, [number, number]>;
-  /** 타일 벽에 붙이는 동네 소식 */ news: ReactNode; /** 검은 차림판 */ carte: ReactNode; children: ReactNode;
+export function Week({ area, board, brands, today: first, mid = null, mids = {}, news, carte, air, children }: {
+  area: string; board: Board | null; brands: Board | null; today: string; /** 이 동네 한 끼 중간값 */ mid?: number | null; /** 메뉴 → [중간값, 셈한 값의 수] */ mids?: Record<string, [number, number]>;
+  /** 타일 벽에 붙이는 동네 소식 */ news?: ReactNode; /** 검은 차림판 */ carte?: ReactNode; /** 같은 식단을 사무실 화면에 띄우는 점심 방송으로 */ air?: boolean; children?: ReactNode;
 }) {
   const s = useStore();
   const { profile, meals, signals, say } = s;
@@ -79,20 +80,23 @@ export function Week({ area, board, brands, today: first, mid, mids, news, carte
     s.addRec(cell.date, "점심", menuId); keep();
     say("점심 기록에 넣었어요", { label: "취소", run: () => s.removeMeal(id) });
   };
-  const no = profile.allergies.length + profile.dislikes.length, soon = monday > today;
+  const no = profile.allergies.length + profile.dislikes.length, soon = monday > today, url = SITE.url + pathOf(area, monday, cells);
+  const fresh = <Fresh area={area} name={name} board={board} today={s.today} brands={cands.length > 0} />;
 
+  if (air) return <AirRoom area={area} cells={cells} today={today} url={url} fresh={fresh} />;
   return (
     <>
       <section className="lunch">
         <h1><button type="button" className="town" onClick={() => setOpen("town")} aria-label={`${name}, 동네 바꾸기`}>{name}<ChevronDown aria-hidden /></button>{" "}<span>점심 식단표</span></h1>
         <p className="lead">구내식당 없는 회사의 {soon ? "다음 주" : "이번 주"} 점심이에요. AI 여섯이 답한 {name} 가게와 값으로 월요일마다 새로 짜요.</p>
+        {fresh}
         <div className="wants">
           <label className="want"><span className="sr">한 끼 값</span><select value={String(cap)} onChange={(e) => setCap(e.target.value === "null" ? null : Number(e.target.value))}>{CAPS.map((c) => <option key={String(c)} value={String(c)}>{CAP_NAME(c)}</option>)}</select><ChevronDown size={17} aria-hidden /></label>
           <button type="button" className="want" aria-haspopup="dialog" onClick={() => setOpen("want")}>{no ? `못 먹는 것 ${no}개 뺌` : "못 먹는 것 고르기"}</button>
         </div>
-        <Fresh area={area} name={name} week={board?.week ?? null} today={s.today} brands={cands.length > 0} />
         <div className="serve">
           <Tray cells={cells} today={today} value={cell.date} onPick={setSel} />
+          <AirBar area={area} cells={cells} today={today} onDay={setSel} />
           <Bill cells={cells} town={name} mid={mid} next={addDays(monday, 7)} />
         </div>
         <Slip key={`${cell.date}${cell.title}`} area={area} cell={cell} today={today} ate={!!eaten} over={!!cell.pick && !inCap(cell.pick, cap)} usual={cell.pick && sameDish(cell.pick.dish.name, cell.pick.menu) ? mids[cell.pick.menu.id] : undefined} onSwap={() => setOpen("swap")} onAte={ate} onUndo={() => eaten && s.removeMeal(eaten.id)} onWant={() => setOpen("want")} />
@@ -101,7 +105,7 @@ export function Week({ area, board, brands, today: first, mid, mids, news, carte
       <div className="sheet wall stack">
         {news}
         <section className="block post">
-          <Paper area={area} cells={cells} office={saved.office} url={SITE.url + pathOf(area, monday, cells)} />
+          <Paper area={area} cells={cells} office={saved.office} url={url} />
           <div className="chips">
             <button type="button" className="btn" onClick={() => setOpen("cal")}><CalendarPlus size={20} aria-hidden />캘린더에 넣기</button>
             <button type="button" className="btn" onClick={() => { keep(); setTimeout(() => print(), 60); }}><Printer size={20} aria-hidden />인쇄하기</button>
@@ -145,7 +149,7 @@ function SwapDialog({ cell, list, cap, onPick, onClose }: { cell: Cell; list: Ca
         </div>
         <ul className="swap">{shown.slice(0, 40).map((c) => (
           <li key={c.id}><button type="button" onClick={() => onPick(c)}><Food id={c.menu.id} size={60} /><span><strong>{c.dish.name}</strong>{c.shop.name} · AI {c.ais.length}개</span><b className="num">{noteOf(c)}</b></button></li>))}</ul>
-        <p className="src">출처 GenRank.com {[...new Map(list.map((c) => [c.ask.slug, c])).values()].map((c, i) => <span key={c.ask.slug}>{i > 0 && " · "}<a href={GR.question(c.ask.slug)} target="_blank" rel="noopener">{askName(c.area, c.ask)} 질문</a></span>)} · {dayText(list[0].ask.week)} 주 측정</p>
+        <p className="src">출처 GenRank.com {[...new Map(list.map((c) => [c.ask.slug, c])).values()].map((c, i) => <span key={c.ask.slug}>{i > 0 && " · "}<Out href={GR.question(c.ask.slug)}>{askName(c.area, c.ask)} 질문</Out></span>)} · {dayText(list[0].ask.week)} 주 측정</p>
       </> : <p className="mute">이 날 바꿀 수 있는 다른 메뉴가 없어요. 한 끼 값을 올리거나 못 먹는 것을 줄여 보세요.</p>}
     </Dialog>
   );

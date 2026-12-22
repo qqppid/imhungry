@@ -3,7 +3,7 @@ import { fromKey } from "@/lib/date";
 import { tie } from "@/lib/ko";
 import { GR, dayText, weekText, type Cell } from "@/lib/plan";
 import { Qr } from "./Qr";
-import { Food } from "./ui";
+import { Food, Out } from "./ui";
 
 /** 좁은 칸에서 "12,000~18,000원"의 숫자가 잘리지 않게, 줄은 ~ 뒤에서만 바꾼다 */
 function Cost({ text }: { text: string }) {
@@ -52,7 +52,7 @@ export function Paper({ area, cells, office, url }: { area: string; cells: Cell[
       </ol>
       <footer>
         <p>괄호 안은 급식과 같은 알레르기 번호예요. {ALLERGY_LEGEND} (가게마다 재료가 다르니 주문 전에 확인)</p>
-        {asks.length > 0 && <p>가게·메뉴·값은 GenRank.com이 잰 AI 답변에서 옮겼어요. {asks.map((p, i) => <span key={p.ask.slug}>{i > 0 && " · "}<a href={GR.question(p.ask.slug)} target="_blank" rel="noopener">{askName(p.area, p.ask)} 질문</a> {dayText(p.ask.week)} 주</span>)}</p>}
+        {asks.length > 0 && <p>가게·메뉴·값은 GenRank.com이 잰 AI 답변에서 옮겼어요. {asks.map((p, i) => <span key={p.ask.slug}>{i > 0 && " · "}<Out href={GR.question(p.ask.slug)}>{askName(p.area, p.ask)} 질문</Out> {dayText(p.ask.week)} 주</span>)}</p>}
       </footer>
     </section>
   );
@@ -66,8 +66,8 @@ export const askName = (area: string, ask: { kind: string | null; text: string }
 export function Source({ area, ask, shop, category }: { area: string; ask: { slug: string; kind: string | null; text: string; week: string }; shop?: { slug: string; name: string }; /** 그 동네 그 업종의 GenRank 카테고리도 잇는다 */ category?: boolean }) {
   const page = shop && GR.shop(shop.slug);
   return (
-    <p className="src">출처 GenRank.com <a href={GR.question(ask.slug)} target="_blank" rel="noopener">{askName(area, ask)} 질문</a>
-      {page && <> · <a href={page} target="_blank" rel="noopener">{shop.name}</a></>}
-      {category && <> · <a href={GR.category(ask.slug.split("--")[0], area)} target="_blank" rel="noopener">{askName(area, ask)}당 순위</a></>} · <span className="nb">{dayText(ask.week)} 주 측정</span></p>
+    <p className="src">출처 GenRank.com <Out href={GR.question(ask.slug)}>{askName(area, ask)} 질문</Out>
+      {page && <> · <Out href={page}>{shop.name}</Out></>}
+      {category && <> · <Out href={GR.category(ask.slug.split("--")[0], area)}>{askName(area, ask)}당 순위</Out></>} · <span className="nb">{dayText(ask.week)} 주 측정</span></p>
   );
 }

@@ -8,16 +8,16 @@ import { standing, type News as Facts } from "@/lib/news";
 import { GR, dayText, priceText, won } from "@/lib/plan";
 import { Bowls } from "./Bowls";
 import { askOf, shopPath } from "./Prices";
-import { Food } from "./ui";
+import { Food, Out } from "./ui";
 
-const Ref = ({ ask }: { ask: Pick<Ask, "slug" | "week" | "kind"> }) => <a href={GR.question(ask.slug)} target="_blank" rel="noopener">GenRank {kindOf(ask.kind ?? "")?.name ?? ""} 질문</a>;
+const Ref = ({ ask }: { ask: Pick<Ask, "slug" | "week" | "kind"> }) => <Out href={GR.question(ask.slug)}>GenRank {kindOf(ask.kind ?? "")?.name ?? ""} 질문</Out>;
 /** 적은 가게가 나온 질문을 겹치지 않게 모두 잇는다 */
-const Refs = ({ asks }: { asks: Ask[] }) => <>출처 GenRank.com {asks.filter((a, i) => asks.indexOf(a) === i).map((a, i) => <span key={a.slug}>{i > 0 && ", "}<a href={GR.question(a.slug)} target="_blank" rel="noopener">{a.kind ? kindOf(a.kind)?.name : "맛집"}</a></span>)} 질문</>;
+const Refs = ({ asks }: { asks: Ask[] }) => <>출처 GenRank.com {asks.filter((a, i) => asks.indexOf(a) === i).map((a, i) => <span key={a.slug}>{i > 0 && ", "}<Out href={GR.question(a.slug)}>{a.kind ? kindOf(a.kind)?.name : "맛집"}</Out></span>)} 질문</>;
 const Shop = ({ slug, children }: { slug: string; children: ReactNode }) => <Link href={shopPath(slug)} prefetch={false}>{children}</Link>;
 
 /** 가정통신문처럼 한 장에 모은 동네 소식. 다른 동네, 지난주와 견줘야 나오는 것만 적고 문장마다 근거를 잇는다. */
 export function News({ area, board, facts }: { area: string; board: Board; facts: Facts }) {
-  const name = areaName(area), { price, sign, agree, cheap, change } = facts, here = price.at >= 0 ? price.list[price.at] : null, rank = here && standing(price.list, price.at), week = `${dayText(board.week)} 주`;
+  const name = areaName(area), { price, sign, agree, cheap, change, nation } = facts, here = price.at >= 0 ? price.list[price.at] : null, rank = here && standing(price.list, price.at), week = `${dayText(board.week)} 주`;
   const askAt = (i: number) => board.asks[i];
   const asks = <Refs asks={board.asks} />;
   const when = <>{"\u00a0· "}<span className="nb">{week} 측정</span></>; // 가운뎃점이 줄 앞에 오지 않게 앞말에 붙인다
@@ -62,6 +62,7 @@ export function News({ area, board, facts }: { area: string; board: Board; facts
           <p className="src">{cheap.length ? <Refs asks={cheap.slice(0, 3).map((c) => askAt(c.shop.ask))} /> : asks}{when}</p>
         </article>
       </div>
+      {nation.length > 0 && <div className="nation"><h3>전국 소식</h3><ul>{nation.map((h) => <li key={h.to}><Link href={`/towns#${h.to}`} prefetch={false}>{h.text}</Link></li>)}</ul></div>}
     </section>
   );
 }

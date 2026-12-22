@@ -19,6 +19,8 @@ export interface Board {
   /** 답변을 받은 날 */
   measured: string;
   ais: string[];
+  /** ais와 같은 차례로, 그 AI가 말한 가게 수와 그중 값까지 적은 가게 수. 예전에 읽은 답변에는 없다 */
+  told?: { shops: number; priced: number }[];
   asks: Ask[];
   shops: Shop[];
 }
@@ -131,7 +133,7 @@ export function buildBoard(area: string, results: GrResult[], before?: Board | n
   const board: Board = { area, week: "", measured: "", ais: [], asks: [], shops: [] };
   const aiAt = (name: string) => { let i = board.ais.indexOf(name); if (i < 0) i = board.ais.push(name) - 1; return i; };
   interface Bag { slug: string; name: string; ask: number; ais: number[]; said: Said[]; range?: [number, number]; open: number[] | null; closed: number[]; dinner: boolean }
-  const bags = new Map<string, Bag>();
+  const bags = new Map<string, Bag>(), told: { shops: Set<string>; priced: Set<string> }[] = [];
 
   for (const r of results) {
     if (!r.week_start || /창업/.test(r.question.text)) continue; // 창업: 먹을 곳이 아니라 차릴 곳을 묻는 질문
@@ -146,9 +148,10 @@ export function buildBoard(area: string, results: GrResult[], before?: Board | n
       board.asks[ask].ais++;
       const day = (a.measured_at ?? "").slice(0, 10);
       if (day > board.measured) board.measured = day;
+      const tell = (told[ai] ??= { shops: new Set(), priced: new Set() });
       const people = a.entities.map((e) => ({ slug: e.slug ?? e.id ?? e.name, name: e.name })).filter((e) => !NOT_PLACE.test(e.name) && !isTown(e.name));
       for (const e of people) {
-        named.add(e.slug);
+        named.add(e.slug); tell.shops.add(e.slug);
         const bag = bags.get(e.slug) ?? bags.set(e.slug, { slug: e.slug, name: e.name, ask, ais: [], said: [], open: null, closed: [], dinner: false }).get(e.slug)!;
         if (!bag.ais.includes(ai)) bag.ais.push(ai);
       }
@@ -157,6 +160,7 @@ export function buildBoard(area: string, results: GrResult[], before?: Board | n
         const bag = bags.get(f.slug)!;
         bag.said.push(...f.dishes.map((d) => ({ ...d, ai })));
         bag.range ??= f.range ?? undefined;
+        if (f.range || f.dishes.some((d) => d.price !== null)) tell.priced.add(f.slug);
         if (f.open) bag.open = uniq([...(bag.open ?? []), ...f.open]);
         bag.closed.push(...f.closed); bag.dinner ||= f.dinnerOnly;
       }
@@ -178,6 +182,7 @@ export function buildBoard(area: string, results: GrResult[], before?: Board | n
     const wrong = shut.length === 5 && b.said.some((d) => d.when === "lunch"), weekdays = week.filter((d) => b.closed.includes(d) || (!wrong && shut.includes(d)));
     board.shops.push({ slug: b.slug, name: placeName(b.name), ask: b.ask, ais: b.ais.sort((x, y) => x - y), dishes, ...(b.range && { range: b.range }), ...((weekdays.length || week.every((d) => b.open?.includes(d))) && { closed: weekdays }) });
   }
+  board.told = told.map((t) => ({ shops: t.shops.size, priced: t.priced.size }));
   board.shops.sort((a, b) => b.ais.length - a.ais.length || b.dishes.filter((d) => d.price).length - a.dishes.filter((d) => d.price).length || a.slug.localeCompare(b.slug));
   return board;
 }

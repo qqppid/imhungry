@@ -3,14 +3,14 @@
  * 가게 이름과 답변은 전부 지어낸 것이고, 응답 모양만 https://www.genrank.com/api/v2/docs.md 를 따른다.
  *   npm run dev:mock                 가짜 서버와 next dev를 함께 켠다
  *   node scripts/mock-genrank.mjs    가짜 서버만 켠다 (포트 4545)
- * MOCK_WEEK=2026-12-27  최신 주 바꾸기   MOCK_SLOW=3000  늦게 답하기(ms)   MOCK_QUOTA=80  하루 한도   MOCK_FAIL=1  항상 503
+ * MOCK_WEEK=2026-12-27  최신 주 바꾸기   MOCK_EMPTY=1  빈 답변   MOCK_SLOW=3000  늦게 답하기(ms)   MOCK_QUOTA=80  하루 한도   MOCK_FAIL=1  항상 503
  */
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { mockApi } from "./mock-answers.mjs";
 
 const PORT = Number(process.env.MOCK_PORT ?? 4545);
-const api = mockApi({ week: process.env.MOCK_WEEK, quota: Number(process.env.MOCK_QUOTA ?? 1000), fail: !!process.env.MOCK_FAIL });
+const api = mockApi({ week: process.env.MOCK_WEEK, quota: Number(process.env.MOCK_QUOTA ?? 1000), fail: !!process.env.MOCK_FAIL, empty: !!process.env.MOCK_EMPTY });
 const server = createServer(async (req, res) => {
   if (process.env.MOCK_SLOW) await new Promise((r) => setTimeout(r, Number(process.env.MOCK_SLOW)));
   const [status, data, headers] = api.handle(new URL(req.url, "http://x"));

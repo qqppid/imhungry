@@ -22,6 +22,9 @@ export class GrError extends Error {
   retry: number;
   constructor(message: string, code: string, retry: number) { super(message); this.code = code; this.retry = retry; }
 }
+/** 왜 못 받았는지. 화면에서 까닭을 나눠 말한다: 빈 답변, 늦음, 한도, 오류 */
+export type Why = "empty" | "slow" | "quota" | "down";
+const whyOf = (e: unknown): Why => (e instanceof GrError ? (e.code === "EMPTY" ? "empty" : /QUOTA|LIMIT/.test(e.code) ? "quota" : "down") : e instanceof Error && e.name === "TimeoutError" ? "slow" : "down");
 /** 오늘과 이번 달에 더 읽을 수 있는 질문 수. 헤더가 없으면 모르는 것으로 둔다. */
 const quota = { left: Infinity };
 
@@ -124,10 +127,10 @@ export interface SyncState {
   tried: string | null;
   /** 이때까지는 다시 부르지 않는다 */
   wait: string | null;
-  error: string | null;
+  error: string | null; why: Why | null;
 }
-const FRESH: SyncState = { nation: null, region: null, left: [], places: {}, size: 40, rules: 0, sums: 0, tried: null, wait: null, error: null };
-export interface SyncResult { state: "done" | "partial" | "busy" | "wait"; week: string | null; left: number; error: string | null; saved: number; next: string | null }
+const FRESH: SyncState = { nation: null, region: null, left: [], places: {}, size: 40, rules: 0, sums: 0, tried: null, wait: null, error: null, why: null };
+export interface SyncResult { state: "done" | "partial" | "busy" | "wait"; week: string | null; left: number; error: string | null; why: Why | null; saved: number; next: string | null }
 
 export async function readSync(db: Db): Promise<SyncState & { busy: boolean }> {
   const { rows } = await db.query<{ data: Partial<SyncState>; busy: boolean }>("SELECT data, COALESCE(locked_until > now(), false) AS busy FROM sync_state WHERE id = 1");
@@ -163,7 +166,7 @@ async function syncNation(db: Db, before: number) {
   if (!slugs.size) throw new Error("읽을 수 있는 질문이 없음");
   const { results } = await patient(() => get<{ results: GrResult[] }>("/questions/results", { slugs: [...slugs].join(",") }), before);
   const signals = toSignals(results);
-  if (!signals.total) throw new Error("답변이 비어 있음. 이전 데이터를 유지함");
+  if (!signals.total) throw new GrError("답변이 비어 있음. 이전 데이터를 유지함", "EMPTY", 1800);
   await db.query("INSERT INTO ai_signals (id, data) VALUES (1, $1::jsonb) ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()", [JSON.stringify(signals)]);
   const board = buildBoard(NATION, results);
   if (board.shops.length) await putBoard(db, "area", NATION, board.week, board);
@@ -206,13 +209,13 @@ export async function syncGenRank(db: Db, { budget = 45_000, force = false, firs
   const end = Date.now() + budget;
   await db.query("INSERT INTO sync_state (id) VALUES (1) ON CONFLICT DO NOTHING");
   const now = await readSync(db);
-  const out = (state: SyncResult["state"], s: SyncState, saved = 0): SyncResult => ({ state, week: s.region ?? s.nation, left: s.left.length, error: s.error, saved, next: s.wait });
+  const out = (state: SyncResult["state"], s: SyncState, saved = 0): SyncResult => ({ state, week: s.region ?? s.nation, left: s.left.length, error: s.error, why: s.why, saved, next: s.wait });
   const rest = !force && now.rules === RULES && !!now.wait && Date.parse(now.wait) > Date.now();
   if (rest && now.sums === SUMS) return out(now.busy ? "busy" : "wait", now);
   const { rows } = await db.query<{ data: Partial<SyncState> }>("UPDATE sync_state SET locked_until = now() + interval '90 seconds' WHERE id = 1 AND (locked_until IS NULL OR locked_until < now()) RETURNING data");
   if (!rows.length) return out("busy", now);
 
-  const { busy: _, ...start } = now, s: SyncState = { ...start, ...rows[0].data, tried: new Date().toISOString(), error: null };
+  const { busy: _, ...start } = now, s: SyncState = { ...start, ...rows[0].data, tried: new Date().toISOString(), error: null, why: null };
   let saved = 0;
   quota.left = Infinity; // 지난번에 본 값은 날이 바뀌면 틀리다
   try {
@@ -244,7 +247,7 @@ export async function syncGenRank(db: Db, { budget = 45_000, force = false, firs
         s.size = Math.ceil(s.size / 2); await store(db, s); continue;
       }
       // 여러 동네가 한꺼번에 비었으면 GenRank 쪽 문제다. 다 받은 것으로 치지 않고 나중에 다시 묻는다.
-      if (take.length > 1 && !weekOf(results)) throw new Error(`동네 답변이 비어 있음: ${asks[0]} 등 ${asks.length}개`);
+      if (take.length > 1 && !weekOf(results)) throw new GrError(`동네 답변이 비어 있음: ${asks[0]} 등 ${asks.length}개`, "EMPTY", 1800);
       for (const area of take) {
         try {
           const mine = results.filter((r) => r.question.slug.endsWith(`--${area}`));
@@ -262,7 +265,7 @@ export async function syncGenRank(db: Db, { budget = 45_000, force = false, firs
     }
     s.wait = s.left.length ? later(20_000) : nextCheck(s);
   } catch (e) {
-    s.error = e instanceof Error ? e.message : "실패";
+    s.error = e instanceof Error ? e.message : "실패"; s.why = whyOf(e);
     s.wait = later(e instanceof GrError ? Math.min(e.retry * 1000, 6 * HOUR) + MIN : 30 * MIN);
     if (saved) await summarize(db).catch((x) => console.error(x));
     console.error("GenRank 동기화 중단", s.error);

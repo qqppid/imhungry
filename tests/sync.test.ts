@@ -78,6 +78,14 @@ test("GenRank가 멈춰도 저장한 답변은 남고, 쉬었다가 다시 부�
   expect(r).toMatchObject({ state: "partial", saved: 0 }); expect(r.error).toContain("503"); expect((await areas("2026-12-20")).length).toBe(AREAS.length);
   const s = await readSync(db); expect(s.busy).toBe(false); expect(Date.parse(s.wait!)).toBeGreaterThan(Date.now()); expect((await syncGenRank(db)).state).toBe("wait");
 });
+test("왜 못 받았는지 나눠 알린다: 오류, 빈 답변, 늦음, 한도", async () => {
+  const real = globalThis.fetch;
+  api.fail = true; expect(await syncGenRank(db)).toMatchObject({ why: "down", next: expect.any(String) }); await unlock();
+  api.fail = false; api.empty = true; expect((await syncGenRank(db)).why).toBe("empty"); await unlock();
+  api.empty = false; vi.stubGlobal("fetch", async () => { throw new DOMException("늦음", "TimeoutError"); }); expect((await syncGenRank(db)).why).toBe("slow"); await unlock();
+  vi.stubGlobal("fetch", real); api.left = 90; expect((await syncGenRank(db)).why).toBe("quota"); await unlock();
+  api.left = 1000; expect((await syncGenRank(db)).why).toBeNull();
+});
 test("동시에 불러도 한 번만 받는다", async () => {
   const all = await Promise.all([1, 2, 3, 4].map(() => syncGenRank(db)));
   expect(all.filter((r) => r.state === "done")).toHaveLength(1); expect(all.filter((r) => r.state === "busy")).toHaveLength(3); expect(api.calls.filter((c) => c === "/regions")).toHaveLength(1);

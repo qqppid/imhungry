@@ -33,7 +33,8 @@ export const loadShop = cache(async (slug: string): Promise<{ board: Board; shop
   return board && shop ? { board, shop } : null;
 });
 /** 예전에 셈해 둔 것에는 없는 칸이 있다. 다음에 답변을 확인할 때 다시 셈해 채운다. */
-export const loadFound = cache(async () => { const f = await latest<Omit<Found, "agree"> & Partial<Pick<Found, "agree">>>("found", NATION); return f && { ...f, agree: f.agree ?? { by: [], full: [] } }; });
+type Later = "agree" | "jajang" | "told" | "rest";
+export const loadFound = cache(async (): Promise<Found | null> => { const f = await latest<Omit<Found, Later> & Partial<Pick<Found, Later>>>("found", NATION); return f && { ...f, agree: f.agree ?? { by: [], full: [] }, jajang: f.jajang ?? null, told: f.told ?? [], rest: f.rest ?? { shops: 0, by: [] } }; });
 /** 메뉴마다 [중간값, 셈한 값의 수]. 식권에서 그 가게 값과 견준다. 예전에 셈한 것은 수를 몰라서 0으로 둔다. */
 export const loadMids = cache(async (): Promise<Record<string, [mid: number, n: number]>> => Object.fromEntries(
   (await rows<{ key: string; mid: number | null; n: number | null; refs: number }>("SELECT DISTINCT ON (key) key, (data->>'mid')::int AS mid, (data->>'n')::int AS n, jsonb_array_length(data->'refs') AS refs FROM boards WHERE kind = 'menu' ORDER BY key, week DESC")).flatMap((r) => (r.mid && (r.n ?? r.refs) >= 5 ? [[r.key, [r.mid, r.n ?? 0]]] : []))));

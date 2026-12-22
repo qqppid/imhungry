@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 
-/** 벽에 붙인 식단표를 휴대폰으로 찍으면 가게와 지도가 있는 화면이 열린다. 인쇄할 때만 보인다. */
+/** 벽에 붙인 식단표나 모니터를 휴대폰으로 찍으면 가게와 지도가 있는 화면이 열린다. 인쇄한 식단표와 점심 방송 화면에만 나온다. */
 export function Qr({ url }: { url: string }) {
   const [qr, setQr] = useState({ size: 0, d: "" });
   useEffect(() => {

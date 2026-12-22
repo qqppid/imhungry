@@ -58,8 +58,8 @@ export function result(slug, week) {
 export const thisWeek = () => { const d = new Date(Date.now() + 9 * 36e5); d.setUTCDate(d.getUTCDate() - d.getUTCDay()); return d.toISOString().slice(0, 10); };
 
 /** 주소를 받아 [상태, 본문, 헤더]를 돌려주는 가짜 API. quota는 하루에 읽을 수 있는 질문 수 */
-export function mockApi({ week = thisWeek(), quota = 1000, fail = false } = {}) {
-  const api = { week, left: quota, fail, calls: [] };
+export function mockApi({ week = thisWeek(), quota = 1000, fail = false, empty = false } = {}) {
+  const api = { week, left: quota, fail, empty, calls: [] };
   api.handle = (url) => {
     const path = url.pathname.replace(/^\/api\/v2/, ""), q = url.searchParams, head = () => ({ "X-Quota-Remaining": String(api.left), "X-Quota-Month-Remaining": String(api.left * 5) });
     api.calls.push(path);
@@ -73,7 +73,7 @@ export function mockApi({ week = thisWeek(), quota = 1000, fail = false } = {}) 
     const list = /^\/categories\/([^/]+)\/questions$/.exec(path);
     if (list) return ok({ questions: (list[1] === "places-dining" ? [...[1, 2, 3, 4].map((n) => `places-dining-${n}`), ...Object.keys(KIND).flatMap((k) => [1, 2].map((n) => `places-dining-${k}-${n}`))] : Object.values(BRANDS).map((b) => `restaurant-brands-${b}`)).map((slug) => ({ slug, status: "active" })) });
     if (path === "/regions") return ok({ regions: rows.map((r, i) => ({ slug: r.slug, name_ko: r.name, leaves: Object.keys(KIND).filter((k, j) => (i + j * 3) % 7 || i < 6).map((k) => ({ key: `places-dining-${k}`, published: (i + 1) % 9 > 0, weeks_measured: 6 })) })) });
-    if (path === "/questions/results") { const all = slugs.map((s) => [s, result(s, api.week)]); return ok({ results: all.filter(([, r]) => r).map(([, r]) => r), missing: all.filter(([, r]) => !r).map(([s]) => s) }); }
+    if (path === "/questions/results") { const all = slugs.map((s) => [s, api.empty ? null : result(s, api.week)]); return ok({ results: all.filter(([, r]) => r).map(([, r]) => r), missing: all.filter(([, r]) => !r).map(([s]) => s) }); }
     return [404, { error: "mock", code: "NOT_FOUND" }, head()];
   };
   return api;

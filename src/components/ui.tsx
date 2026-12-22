@@ -7,6 +7,8 @@ import type { Meal } from "@/lib/types";
 export function Food({ id, size = 200, eager, className, alt = "" }: { id: string | null | undefined; size?: number; eager?: boolean; className?: string; alt?: string }) {
   return <img src={`/food/${id && MENU_BY_ID.has(id) ? id : "_custom"}.svg`} width={size} height={size} alt={alt} loading={eager ? "eager" : "lazy"} decoding="async" className={className} />;
 }
+/** GenRank처럼 바깥으로 나가는 링크. 화살표 앞뒤에서 줄이 바뀌지 않게 붙임 글자(U+2060)로 묶는다 */
+export const Out = ({ href, children }: { href: string; children: ReactNode }) => <a href={href} target="_blank" rel="noopener">{children}<span aria-hidden="true">{"\u2060↗\u2060"}</span></a>;
 export const menuIdOf = (m: Pick<Meal, "menuId" | "name">) => m.menuId ?? matchMenu(m.name)?.id ?? null;
 
 export function Seg<T extends string>({ label, value, options, onChange, className = "", disabled }: {
