@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { areaName, kindOf } from "@/lib/areas";
 import { fromKey } from "@/lib/date";
 import { tie } from "@/lib/ko";
@@ -11,10 +12,10 @@ function Cost({ text }: { text: string }) {
   return to ? <><span className="nb">{from}~</span><wbr /><span className="nb">{to}</span></> : text;
 }
 
-/** 다섯 칸 식판. 윗줄은 월·화·수, 아랫줄은 목·금 */
-export function Tray({ cells, today, value, onPick }: { cells: Cell[]; today: string; value?: string; onPick?: (date: string) => void }) {
+/** 다섯 칸 식판. 윗줄은 월·화·수, 아랫줄은 목·금. 아랫줄 끝의 수저 칸에는 밥상 엎기를 꽂는다 */
+export function Tray({ cells, today, value, onPick, spoon }: { cells: Cell[]; today: string; value?: string; onPick?: (date: string) => void; spoon?: ReactNode }) {
   return (
-    <div className="tray" role={onPick ? "group" : undefined} aria-label={onPick ? "요일별 점심" : undefined}>
+    <div className={spoon ? "tray six" : "tray"} role={onPick ? "group" : undefined} aria-label={onPick ? "요일별 점심" : undefined}>
       {cells.map((c) => {
         const well = c.note.includes("~") && c.note.length > 10 ? "well tight" : "well"; // 값이 두 줄이 되는 칸
         const inside = <>
@@ -26,6 +27,7 @@ export function Tray({ cells, today, value, onPick }: { cells: Cell[]; today: st
           ? <button key={c.date} type="button" className={well} aria-pressed={c.date === value} onClick={() => onPick(c.date)}>{inside}</button>
           : <div key={c.date} className={well}>{inside}</div>;
       })}
+      {spoon}
     </div>
   );
 }
@@ -66,8 +68,8 @@ export const askName = (area: string, ask: { kind: string | null; text: string }
 export function Source({ area, ask, shop, category }: { area: string; ask: { slug: string; kind: string | null; text: string; week: string }; shop?: { slug: string; name: string }; /** 그 동네 그 업종의 GenRank 카테고리도 잇는다 */ category?: boolean }) {
   const page = shop && GR.shop(shop.slug);
   return (
-    <p className="src">출처 GenRank.com <Out href={GR.question(ask.slug)}>{askName(area, ask)} 질문</Out>
-      {page && <> · <Out href={page}>{shop.name}</Out></>}
-      {category && <> · <Out href={GR.category(ask.slug.split("--")[0], area)}>{askName(area, ask)}당 순위</Out></>}{"\u00a0· "}<span className="nb">{dayText(ask.week)} 주 측정</span></p>
+    <p className="src">출처 <Out href={GR.question(ask.slug)}>GenRank.com {askName(area, ask)} 질문</Out>
+      {page && <>{"\u00a0· "}<Out href={page}>{shop.name}</Out></>}
+      {category && <>{"\u00a0· "}<Out href={GR.category(ask.slug.split("--")[0], area)}>{askName(area, ask)}당 순위</Out></>}{"\u00a0· "}<span className="nb">{dayText(ask.week)} 주 측정</span></p>
   );
 }

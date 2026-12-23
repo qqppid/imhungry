@@ -8,60 +8,23 @@ import { areaName } from "@/lib/areas";
 import { dateText, type Cell } from "@/lib/plan";
 import { Qr } from "./Qr";
 import { Marked } from "./Quote";
+import { NOTES, chime, closeSound, hush, keepAwake, korean, openSound, read, sleep } from "./sound";
 import { useStore } from "./store";
 import { Source } from "./Tray";
 import { Food } from "./ui";
-
-const NOTES = [523.25, 659.25, 783.99, 1046.5]; // 도 미 솔 도
-const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-/** 딩동댕동. 소리 파일을 내려받지 않고 그 자리에서 만든다. */
-function chime(out: AudioNode, notes: number[]) {
-  const ctx = out.context, from = ctx.currentTime + 0.06;
-  notes.forEach((hz, i) => [[1, 0.2], [2, 0.07], [3, 0.03]].forEach(([k, loud]) => {
-    const o = ctx.createOscillator(), g = ctx.createGain(), t = from + i * 0.48, end = t + 1.7 / k;
-    o.frequency.value = hz * k;
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(loud, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, end);
-    o.connect(g).connect(out); o.start(t); o.stop(end);
-  }));
-  return sleep(notes.length * 480 + 700);
-}
-const NICE = /natural|google/i;
-/** 한국어 목소리를 듣기 좋은 것부터. 목록이 늦게 오는 브라우저가 있어 조금 기다린다. */
-async function korean(): Promise<SpeechSynthesisVoice[]> {
-  for (let i = 0; i < 12 && "speechSynthesis" in window; i++) {
-    const all = speechSynthesis.getVoices().filter((v) => /^ko/i.test(v.lang));
-    if (all.length) return all.sort((a, b) => Number(NICE.test(b.name)) - Number(NICE.test(a.name)));
-    await sleep(150);
-  }
-  return [];
-}
-/** 다 읽기 전에 브라우저가 치워 버리지 않게 붙잡아 둔다 */
-let speaking: SpeechSynthesisUtterance | null = null;
-/** 한 줄을 읽는다. 읽기 시작하지 못하면 false */
-const read = (words: string, voice: SpeechSynthesisVoice) => new Promise<boolean>((done) => {
-  const u = (speaking = Object.assign(new SpeechSynthesisUtterance(words), { voice, lang: "ko-KR" }));
-  const end = (ok: boolean) => { clearTimeout(t); done(ok); };
-  let t = setTimeout(end, 2500, false); // 인터넷으로 읽어 주는 목소리는 아무 말 없이 멈추기도 한다
-  u.onstart = () => { clearTimeout(t); t = setTimeout(end, 4000 + words.length * 260, true); }; // 다 읽었다고 알려 주지 않는 브라우저도 있다
-  u.onend = () => end(true); u.onerror = () => end(false);
-  speechSynthesis.speak(u);
-});
 
 /** 종을 치고 한 줄씩 읽는다. at은 지금 읽는 줄이고 종소리가 날 때는 -1, 쉴 때는 null */
 function useAir(lines: Line[]) {
   const { say } = useStore();
   const [at, setAt] = useState<number | null>(null);
   const turn = useRef(0), out = useRef<GainNode | null>(null);
-  /** 새 종소리 줄을 낸다. 아이폰과 아이패드는 누른 바로 그 순간에 한 번 불러 둬야 나중에도 소리를 낸다. */
+  /** 누른 그 순간에 소리 길을 새로 낸다. 전에 울리던 종소리는 끊긴다 */
   const open = useCallback(async () => {
-    window.speechSynthesis?.cancel(); window.speechSynthesis?.speak(new SpeechSynthesisUtterance(""));
-    const ctx = out.current?.context as AudioContext | undefined ?? new AudioContext();
-    out.current?.disconnect();
-    const line = (out.current = new GainNode(ctx)); line.connect(ctx.destination);
+    const line = (out.current = openSound(out.current)), ctx = line.context as AudioContext;
     await Promise.race([ctx.resume().catch(() => {}), sleep(300)]);
     return line;
   }, []);
-  const stop = useCallback(() => { turn.current++; window.speechSynthesis?.cancel(); out.current?.disconnect(); setAt(null); }, []);
+  const stop = useCallback(() => { turn.current++; hush(); out.current?.disconnect(); setAt(null); }, []);
   const play = useCallback(async () => {
     const me = ++turn.current, live = () => turn.current === me;
     setAt(-1);
@@ -79,7 +42,7 @@ function useAir(lines: Line[]) {
   }, [lines, open, say]);
   /** 틀어 두기 전에 소리가 나는지 두 음만 울려 본다 */
   const test = useCallback(async () => void chime(await open(), NOTES.slice(0, 2)), [open]);
-  useEffect(() => () => { stop(); void (out.current?.context as AudioContext | undefined)?.close(); out.current = null; }, [stop]);
+  useEffect(() => () => { stop(); closeSound(out.current); out.current = null; }, [stop]);
   return { at, on: at !== null, play, stop, test };
 }
 
@@ -117,14 +80,8 @@ export function AirRoom({ area, cells, today, url, fresh }: { area: string; cell
   }, [auto, cells, today, play]);
   // 며칠씩 켜 두는 화면이라 한 시간마다 새 식단이 나왔는지 본다
   useEffect(() => { const t = setInterval(() => router.refresh(), 3600_000); return () => clearInterval(t); }, [router]);
-  // 방송을 기다리는 동안 화면이 꺼지지 않게 한다. 다른 창에 다녀오면 풀리므로 다시 건다
-  useEffect(() => {
-    if (!auto || !("wakeLock" in navigator)) return;
-    let lock: WakeLockSentinel | null = null, off = false;
-    const hold = () => { if (document.visibilityState === "visible") navigator.wakeLock.request("screen").then((l) => { if (off) void l.release(); else lock = l; }, () => {}); };
-    hold(); document.addEventListener("visibilitychange", hold);
-    return () => { off = true; document.removeEventListener("visibilitychange", hold); void lock?.release(); };
-  }, [auto]);
+  // 방송을 기다리는 동안 화면이 꺼지지 않게 한다
+  useEffect(() => (auto ? keepAwake() : undefined), [auto]);
   const line = at === null ? null : lines[at], cell = cells.find((c) => c.date === (line?.date ?? today)) ?? cells[0], p = cell.pick, name = areaName(area);
   return (
     <>

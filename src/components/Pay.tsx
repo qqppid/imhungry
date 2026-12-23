@@ -117,7 +117,7 @@ export function PayRoom({ area, cells, cands, want, board, price, ends, today, p
   const basis = [way ? now : ways.find((w) => w.key === "plan"), now].find((w) => w && !lasts(pay, w.price, days).full);
   const letter = basis ? petition({ town: name, office, today, month, pay, way: basis.key, price: basis.price, mid: price && { price: price.mid, n: price.n }, ais: board?.ais.length ?? 6, week: board?.week ?? today, survey, url: `${SITE.url}/area/${area}/pay` }) : null;
   const seats = seat(Array.from({ length: 5 }, (_, i) => addDays(planMonday(today), i)).filter((d) => d >= today && !holiday(d)), five.list), seated = Object.keys(seats).length;
-  const short = <>{board?.asks.map((a, i) => <span key={a.slug}>{i > 0 && ", "}<Out href={GR.question(a.slug)}>{a.kind ? kindOf(a.kind)?.name : "맛집"}</Out></span>)} 질문</>;
+  const short = <>{board?.asks.map((a, i) => <span key={a.slug}>{i > 0 && ", "}<Out href={GR.question(a.slug)}>{i ? "" : `GenRank.com ${name} `}{a.kind ? kindOf(a.kind)?.name : "맛집"}</Out></span>)} 질문</>;
   const asks = <>{board?.asks.map((a, i) => <span key={a.slug}>{i > 0 && ", "}<Out href={GR.question(a.slug)}>“{a.text}”</Out></span>)}</>;
   const copy = async () => { try { await navigator.clipboard.writeText(petitionText(letter!)); say("건의서를 복사했어요. 메일이나 채팅에 붙여 넣으세요"); } catch { say("복사하지 못했어요. 인쇄하기로 저장해 주세요"); } };
   return (
@@ -142,7 +142,7 @@ export function PayRoom({ area, cells, cands, want, board, price, ends, today, p
           <h2 id="ladder">{!near ? `${manwon(pay)}으로 몇 번 먹을까` : !near.gap ? <>{name} 점심은 <span className="nb">매일 {near.name} 먹는 값</span></> : <>AI가 말한 {name} 점심, <span className="nb">{near.name}보다 {won(Math.abs(near.gap))} {near.gap > 0 ? "비싸요" : "싸요"}</span></>}</h2>
           <p>{survey ? <>국가데이터처가 조사한 {survey.place} 외식 평균값과 나란히 놓고, {manwon(pay)}으로 {m} 평일 {days.length}일 가운데 몇 번 먹는지 셌어요. 식권 한 장이 하루예요.</> : <>{manwon(pay)}으로 {m} 평일 {days.length}일 가운데 몇 번 먹는지 셌어요. 식권 한 장이 하루예요.</>}</p>
           <ul className="ladder">{rows.map((r) => { const t = lasts(pay, r.price, days).times; return <li key={r.name} className={r.ai ? "ai" : undefined}><b>{r.name}</b><span className="num">{won(r.price)}</span><em className="num">{t}번</em><Tix month={month} times={t} /></li>; })}</ul>
-          <p className="src">{ways.length > 0 && <>노란 식권은 GenRank.com {name} {short}의 답변에서 셈한 값(<span className="nb">{board && `${dayText(board.week)} 주 측정`}</span>)</>}{ways.length > 0 && survey && ", "}{survey && <>회색 식권은 한국소비자원 <Out href={SURVEY.url}>참가격 외식비</Out>(국가데이터처, {SURVEY.month} {survey.place} 평균)</>}</p>
+          <p className="src">{ways.length > 0 && <>노란 식권은 {short}의 답변에서 셈한 값(<span className="nb">{board && `${dayText(board.week)} 주 측정`}</span>)</>}{ways.length > 0 && survey && ", "}{survey && <>회색 식권은 한국소비자원 <Out href={SURVEY.url}>참가격 외식비</Out>(국가데이터처, {SURVEY.month} {survey.place} 평균)</>}</p>
         </section>
         {five.price && five.list.length === 5 && <section className="pinned" aria-labelledby="five">
           <h2 id="five">{lasts(pay, five.price, days).full ? <>싼 다섯 집만 돌면 <span className="nb">{m}을 다 채워요</span></> : <>싼 다섯 집만 돌아도 <span className="nb">{dayText(lasts(pay, five.price, days).last ?? days[0])}까지</span></>}</h2>

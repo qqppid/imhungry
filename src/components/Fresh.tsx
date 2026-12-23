@@ -34,7 +34,7 @@ function From({ name, board, next }: { name: string; board: Board; next: boolean
  * 출처와 측정 주는 늘 보이고, 답변이 없거나 지난주 것이면 서버에 새로 받아 달라고 한 뒤 무슨 일이 벌어지는지 알려 준다.
  * 비었는지, 늦는지, 한도를 다 썼는지, 오류인지 까닭을 나눠 말하고 언제 다시 받을 수 있는지 적는다.
  */
-export function Fresh({ area, name, board, today, brands, pay }: { area: string; name: string; board: Board | null; today: string; /** 동네 답변 대신 프랜차이즈로 채웠는지 */ brands: boolean; /** 식대 달력에서는 식단 대신 값 얘기를 한다 */ pay?: boolean }) {
+export function Fresh({ area, name, board, today, brands, room }: { area: string; name: string; board: Board | null; today: string; /** 동네 답변 대신 프랜차이즈로 채웠는지 */ brands: boolean; /** 식대 달력에서는 식단 대신 값을, 밥상 엎기에서는 상을 얘기한다 */ room?: "air" | "pay" | "flip" }) {
   const week = board?.week ?? null;
   const router = useRouter(), [drawing, draw] = useTransition();
   const [state, setState] = useState<"idle" | "asking" | "failed" | "later">("idle");
@@ -73,7 +73,8 @@ export function Fresh({ area, name, board, today, brands, pay }: { area: string;
   }, [old, week, area]);
   const from = board && <From name={name} board={board} next={!old} />;
   if (!old || state === "idle") return from;
-  const now = week ? `지금 ${pay ? "값은" : "식단은"} ${dayText(week)} 주`.replace(/(\d+월) (\d+일) /, "$1\u00a0$2\u00a0") + ` 답변으로 ${pay ? "셈했어요" : "짰어요"}.` : pay ? "" : brands ? "그동안은 어디에나 있는 프랜차이즈로 채워 뒀어요." : "그동안은 가게 없이 메뉴만 골라 뒀어요.";
+  const [what, did] = room === "pay" ? ["값은", "셈했어요"] : room === "flip" ? ["상은", "차렸어요"] : ["식단은", "짰어요"];
+  const now = week ? `지금 ${what} ${dayText(week)} 주`.replace(/(\d+월) (\d+일) /, "$1\u00a0$2\u00a0") + ` 답변으로 ${did}.` : room === "pay" ? "" : brands ? "그동안은 어디에나 있는 프랜차이즈로 채워 뒀어요." : room === "flip" ? "" : "그동안은 가게 없이 메뉴만 골라 뒀어요.";
   return <>
     {from}
     <p className="fresh" role="status">

@@ -22,7 +22,7 @@ export default async function Page({ params }: Props) {
   const k = kindOf((await params).kind);
   if (!k) notFound();
   const found = await loadKind(k.key), rows = [...(found?.rows ?? [])].sort((a, b) => (a.mid ?? 1e9) - (b.mid ?? 1e9) || b.shops - a.shops), paid = rows.filter((r) => r.mid);
-  const source = found && <p className="src">출처 GenRank.com <Out href={GR.category(k.leaf)}>{k.name} 식당 카테고리</Out> · <span className="nb">{dayText(found.week)} 주 측정</span></p>;
+  const source = found && <p className="src">출처 <Out href={GR.category(k.leaf)}>GenRank.com {k.name} 식당 카테고리</Out> · <span className="nb">{dayText(found.week)} 주 측정</span></p>;
   return (
     <>
       <Sign kind={k.key} back={{ href: "/towns", text: "동네별 점심" }} over="동네끼리 견주는" title={`${k.name} 점심값`} under={found ? `동네 ${found.rows.length}곳, 가게 ${found.rows.reduce((n, r) => n + r.shops, 0).toLocaleString("ko-KR")}곳` : undefined} dishes={rows.map((r) => r.best.menu)} />

@@ -36,7 +36,7 @@ async function Where({ menu }: { menu: Menu }) {
   if (!f.refs.length && !f.more.length) return (
     <section className="block"><h2>AI가 꺼내지 않은 메뉴</h2><p className="mute">이번 주 동네 맛집 답변에는 {menu.name} 파는 가게가 한 곳도 없었어요. <Link href="/towns">다른 동네 이야기 보기</Link></p></section>
   );
-  const source = <p className="src">출처 GenRank.com <Out href={GR.category("places-dining")}>식당 카테고리</Out> · <span className="nb">{dayText(f.week)} 주 측정.</span> 답변에 적힌 값이라 가게에서 바뀌었을 수 있어요.</p>;
+  const source = <p className="src">출처 <Out href={GR.category("places-dining")}>GenRank.com 식당 카테고리</Out> · <span className="nb">{dayText(f.week)} 주 측정.</span> 답변에 적힌 값이라 가게에서 바뀌었을 수 있어요.</p>;
   return <>
     {f.mid && f.all.length > 2 && <section className="block split">
       <div className="block"><h2>{eun(menu.name)} {won(f.mid)}쯤이에요</h2>

@@ -17,7 +17,7 @@ export const naver = (q: string) => `https://map.naver.com/p/search/${encodeURIC
 export function SignalSource() {
   const { signals } = useStore();
   if (!signals.week) return null;
-  return <p className="src">AI 언급 수는 아임헝그리가 답변에서 직접 센 값이에요. 출처 GenRank.com <Out href={GR.category("places-dining")}>식당</Out> · <Out href={GR.category("services-restaurant-brands")}>외식 프랜차이즈</Out> 카테고리 · {dayText(signals.week)} 주 측정</p>;
+  return <p className="src">AI 언급 수는 아임헝그리가 답변에서 직접 센 값이에요. 출처 <Out href={GR.category("places-dining")}>GenRank.com 식당</Out> · <Out href={GR.category("services-restaurant-brands")}>외식 프랜차이즈</Out> 카테고리 · {dayText(signals.week)} 주 측정</p>;
 }
 
 /** 고른 동네에 이 메뉴를 파는 가게가 있으면 값과 함께 보여 준다 */
@@ -63,7 +63,7 @@ export function Places({ menu }: { menu: Menu }) {
       {places.length > 0 && <>
         <h3>AI가 많이 말한 {menu.name} 프랜차이즈</h3>
         <ul className="chips">{places.map((b) => <li key={b.name}><a className="chip" href={kakao([spot, b.name].filter(Boolean).join(" "))} target="_blank" rel="noopener">{b.name}<span className="mute">AI {b.count}개</span><ArrowUpRight size={16} aria-hidden /></a></li>)}</ul>
-        <p className="src">전국 답변이라 가까운 지점은 지도에서 확인하세요. 출처 GenRank.com {ask ? <Out href={GR.question(ask.slug)}>“{ask.text}” 질문</Out> : <Out href={GR.category("services-restaurant-brands")}>외식 프랜차이즈 카테고리</Out>}{signals.week && ` · ${dayText(signals.week)} 주 측정`}</p>
+        <p className="src">전국 답변이라 가까운 지점은 지도에서 확인하세요. 출처 {ask ? <Out href={GR.question(ask.slug)}>GenRank.com “{ask.text}” 질문</Out> : <Out href={GR.category("services-restaurant-brands")}>GenRank.com 외식 프랜차이즈 카테고리</Out>}{signals.week && ` · ${dayText(signals.week)} 주 측정`}</p>
       </>}
       {menu.allergens.length > 0 && <p className="note"><Info size={20} aria-hidden /><span>알레르기 유발 재료: <b>{menu.allergens.join(", ")}</b><br />매장마다 다를 수 있으니 주문 전에 확인하세요.</span></p>}
     </div>

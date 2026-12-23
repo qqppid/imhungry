@@ -14,7 +14,7 @@ import { Food, Out } from "./ui";
 
 const Ref = ({ ask }: { ask: Pick<Ask, "slug" | "week" | "kind"> }) => <Out href={GR.question(ask.slug)}>GenRank {kindOf(ask.kind ?? "")?.name ?? ""} 질문</Out>;
 /** 적은 가게가 나온 질문을 겹치지 않게 모두 잇는다 */
-const Refs = ({ asks }: { asks: Ask[] }) => <>출처 GenRank.com {asks.filter((a, i) => asks.indexOf(a) === i).map((a, i) => <span key={a.slug}>{i > 0 && ", "}<Out href={GR.question(a.slug)}>{a.kind ? kindOf(a.kind)?.name : "맛집"}</Out></span>)} 질문</>;
+const Refs = ({ asks }: { asks: Ask[] }) => <>출처 {asks.filter((a, i) => asks.indexOf(a) === i).map((a, i) => <span key={a.slug}>{i > 0 && ", "}<Out href={GR.question(a.slug)}>{i === 0 && "GenRank.com "}{a.kind ? kindOf(a.kind)?.name : "맛집"}</Out></span>)} 질문</>;
 const Shop = ({ slug, children }: { slug: string; children: ReactNode }) => <Link href={shopPath(slug)} prefetch={false}>{children}</Link>;
 
 /** 가정통신문처럼 한 장에 모은 동네 소식. 다른 동네, 지난주와 견줘야 나오는 것만 적고 문장마다 근거를 잇는다. */

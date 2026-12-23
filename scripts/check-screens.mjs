@@ -1,7 +1,8 @@
 /**
- * 휴대폰부터 PC까지 네 너비로 모든 화면을 열어 가로로 넘치는지, 글이 칸 밖으로 나가는지, 누르는 곳이 작은지, 글자가 바탕에 묻히는지 잰다.
+ * 휴대폰부터 PC까지 다섯 크기로 모든 화면을 열어 가로로 넘치는지, 글이 칸 밖으로 나가는지, 누르는 곳이 작은지, 글자가 바탕에 묻히는지 잰다.
+ * 밥상 엎기는 시작 단추를 눌러 상이 차려진 화면까지 잰다.
  * 휴대폰에서는 첫 화면도 본다. 월요일부터 금요일까지 다섯 칸의 메뉴와 값이 아래 탭 위에 다 보이는지, 읽는 순서와 보이는 순서가 같은지.
- * 390×664는 아이폰 사파리에서 주소창이 보일 때 남는 크기다.
+ * 375×553은 아이폰 SE, 390×664는 아이폰 14의 사파리에서 주소창이 보일 때 남는 크기다.
  *   npm run dev:mock        먼저 켜 두고
  *   npm run check:screens   다른 창에서 실행한다. 다른 주소를 재려면 npm run check:screens -- http://localhost:3100
  * 따로 받는 것 없이 컴퓨터에 깔린 크롬을 쓴다. 크롬을 못 찾으면 CHROME=경로를 적는다.
@@ -11,8 +12,10 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const BASE = (process.argv[2] ?? "http://localhost:3000").replace(/\/$/, ""), SIZES = [[320, 844], [390, 664], [860, 844], [1280, 844]];
-const PAGES = ["/", "/area/busan", "/area/seoul-gangnam/korean", "/area/seoul-gangnam/air", "/area/seoul-gangnam/pay", "/pay", "/towns", "/kind/chinese", "/menu", "/menu/jjamppong", "/pick", "/log", "/report", "/about", "/demo", "/login", "/signup", "/reset", "/settings", "/terms"];
+const BASE = (process.argv[2] ?? "http://localhost:3000").replace(/\/$/, ""), SIZES = [[320, 844], [375, 553], [390, 664], [860, 844], [1280, 844]];
+const PAGES = ["/", "/area/busan", "/area/seoul-gangnam/korean", "/area/seoul-gangnam/flip", "/area/seoul-gangnam/air", "/area/seoul-gangnam/pay", "/flip", "/pay", "/towns", "/kind/chinese", "/menu", "/menu/jjamppong", "/pick", "/log", "/report", "/about", "/demo", "/login", "/signup", "/reset", "/settings", "/terms"];
+/** 열어 보고 단추를 누른 뒤 한 번 더 잴 화면 */
+const PRESS = { "/area/seoul-gangnam/flip": ".baproom > .go" };
 const CHROME = [process.env.CHROME, "C:/Program Files/Google/Chrome/Application/chrome.exe", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome", "/usr/bin/chromium"].find((p) => p && existsSync(p));
 if (!CHROME) { console.error("크롬을 찾지 못했습니다. CHROME=경로를 적어 다시 실행해 주세요."); process.exit(1); }
 if (!(await fetch(BASE).catch(() => null))) { console.error(`${BASE}이 켜져 있지 않습니다. npm run dev:mock을 먼저 실행해 주세요.`); process.exit(1); }
@@ -27,9 +30,9 @@ function measure() {
   // 첫 화면. 식판이 아래 탭에 가리면 금요일을 보려고 화면을 내려야 하고, 순서가 다르면 화면을 읽어 주는 기계가 엉뚱한 차례로 읽는다
   const lunch = document.querySelector(".lunch"), tabs = document.querySelector(".tabs");
   if (lunch && tabs && shown(tabs)) {
-    const hid = Math.max(0, ...[...lunch.querySelectorAll(".well small")].map((e) => e.getBoundingClientRect().bottom - tabs.getBoundingClientRect().top));
+    const hid = Math.max(0, ...[...lunch.querySelectorAll(".well small, .baproom > .go")].map((e) => e.getBoundingClientRect().bottom - tabs.getBoundingClientRect().top));
     const tops = [...lunch.children].flatMap((e) => (getComputedStyle(e).display === "contents" ? [...e.children] : e)).filter(shown).map((e) => e.getBoundingClientRect().top);
-    if (hid > 0) found.add(`첫 화면에서 식판이 ${Math.ceil(hid)}px 가림`);
+    if (hid > 0) found.add(`첫 화면에서 ${lunch.matches(".baproom") ? "시작 단추가" : "식판이"} ${Math.ceil(hid)}px 가림`);
     if (tops.some((t, i) => t < tops[i - 1])) found.add("읽는 순서와 보이는 순서가 다름");
   }
 
@@ -64,7 +67,9 @@ function measure() {
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), dir = mkdtempSync(join(tmpdir(), "screens-"));
-const chrome = spawn(CHROME, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${dir}`, "--hide-scrollbars", "--no-first-run", "--lang=ko-KR", "about:blank"], { stdio: "ignore" });
+/** 탭 다섯을 한꺼번에 띄운다. 뒤에 가린 탭도 앞 탭처럼 돌게 하고, 밥상 차리는 소리는 끈다 */
+const EVEN = ["--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", "--mute-audio"];
+const chrome = spawn(CHROME, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${dir}`, "--hide-scrollbars", "--no-first-run", "--lang=ko-KR", ...EVEN, "about:blank"], { stdio: "ignore" });
 
 /** 크롬이 고른 포트. 켜지면 임시 폴더에 적어 둔다 */
 async function port() {
@@ -77,15 +82,18 @@ async function check([width, height], port) {
   const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" })).json(), ws = new WebSocket(webSocketDebuggerUrl), waiting = new Map();
   await new Promise((r) => (ws.onopen = r));
   ws.onmessage = ({ data }) => { const m = JSON.parse(data); waiting.get(m.id)?.(m.result); };
-  let id = 0; const send = (method, params = {}) => new Promise((r) => { waiting.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
+  /** 5초 동안 답이 없으면 기다리지 않는다 */
+  let id = 0; const send = (method, params = {}) => new Promise((r) => { const late = setTimeout(r, 5000); waiting.set(++id, (v) => { clearTimeout(late); r(v); }); ws.send(JSON.stringify({ id, method, params })); });
   const run = async (expression) => (await send("Runtime.evaluate", { expression, returnByValue: true }))?.result?.value;
   await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 860 });
   let bad = 0;
   for (const path of PAGES) {
     await send("Page.navigate", { url: BASE + path });
-    for (let i = 0; i < 100 && (await run("location.href + document.readyState")) !== `${BASE}${path}complete`; i++) await sleep(100);
+    for (const until = Date.now() + 15000; Date.now() < until && (await run("location.href + document.readyState")) !== `${BASE}${path}complete`; ) await sleep(100);
     await sleep(600);
-    for (const line of (await run(`(${measure})()`)) ?? ["화면을 열지 못함"]) { bad++; console.log(`${width}×${height} ${path} ${line}`); }
+    const look = async (name) => { for (const line of (await run(`(${measure})()`)) ?? ["화면을 열지 못함"]) { bad++; console.log(`${width}×${height} ${name} ${line}`); } };
+    await look(path);
+    if (PRESS[path]) { await run(`document.querySelector(${JSON.stringify(PRESS[path])}).click()`); await sleep(2600); await look(`${path} 누른 뒤`); }
   }
   console.log(`${width}×${height} 화면 ${PAGES.length}개, 걸린 것 ${bad}개`);
   return bad;
@@ -96,7 +104,13 @@ try {
   const on = await port();
   total = (await Promise.all(SIZES.map((s) => check(s, on)))).reduce((a, b) => a + b, 0);
 } finally {
-  chrome.kill(); await sleep(400);
-  try { rmSync(dir, { recursive: true, force: true }); } catch { /* 크롬이 아직 닫는 중이면 임시 폴더를 남긴다 */ }
+  /** 크롬이 스스로 다 닫은 뒤에 임시 폴더를 지운다 */
+  const closed = new Promise((r) => chrome.once("exit", r));
+  try {
+    const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${await port()}/json/version`)).json(), ws = new WebSocket(webSocketDebuggerUrl);
+    ws.onopen = () => ws.send('{"id":1,"method":"Browser.close"}'); await Promise.race([closed, sleep(5000)]);
+  } catch { /* 켜지지 않았으면 닫을 것도 없다 */ }
+  chrome.kill();
+  try { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* 그래도 못 지우면 남긴다 */ }
 }
 process.exit(total ? 1 : 0);

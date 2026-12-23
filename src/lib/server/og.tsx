@@ -35,7 +35,7 @@ function Side({ town, lines, note, pic }: { town?: string; lines: string[]; note
       <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
         {town && <div style={{ display: "flex", background: C.ink, color: C.y, borderRadius: 22, padding: "12px 24px 10px", fontSize: town.length > 3 ? 62 : 78, lineHeight: 1.1, marginBottom: 16 }}>{town}</div>}
         {lines.map((l) => <div key={l} style={{ display: "flex", fontSize: l.length > 6 ? 48 : l.length > 4 ? 60 : 78, lineHeight: 1.16 }}>{l}</div>)}
-        <div style={{ display: "flex", fontFamily: "Body", fontSize: 27, lineHeight: 1.4, marginTop: 16, color: "#4a3a24", wordBreak: "keep-all" }}>{note}</div>
+        <div style={{ display: "flex", flexDirection: "column", fontFamily: "Body", fontSize: 27, lineHeight: 1.4, marginTop: 16, color: "#4a3a24", wordBreak: "keep-all" }}>{note.split("\n").map((l) => <div key={l} style={{ display: "flex" }}>{l}</div>)}</div>
       </div>
       {pic && <img src={pic} width={lines.length > 2 ? 150 : 250} height={lines.length > 2 ? 150 : 250} alt="" />}
       <div style={{ display: "flex", alignItems: "center", fontSize: 34 }}>
@@ -81,6 +81,29 @@ export async function airImage({ town, cell }: { town: string; cell: Cell }) {
         </div>
       </div>
       <div style={{ ...body, justifyContent: "center", padding: "24px 24px 30px", color: "#fff", fontSize: 30 }}>딩동댕동, {town} 점심 방송입니다.</div>
+    </div>,
+  );
+}
+
+/** 밥상 엎기: 다리가 위로 간 밥상과 날아가는 그릇 */
+export async function flipImage({ town, lines = ["밥상", "엎기"], note = "싫으면 말없이 휴대폰을 뒤집어요. 다음 상이 나와요", menus }: { town?: string; lines?: string[]; note?: string; menus: string[] }) {
+  const pics = await Promise.all([0, 1, 2, 3].map((i) => food(menus[i % Math.max(1, menus.length)])));
+  const leg = (d: string) => <g key={d} fill="none" strokeLinecap="round" strokeLinejoin="round"><path d={d} stroke={C.ink} strokeWidth="25" /><path d={d} stroke={C.s2} strokeWidth="15" /><path d={d} stroke={C.s0} strokeWidth="5" /></g>;
+  return page(
+    <Side key="side" town={town} lines={lines} note={note} />,
+    <div key="mess" style={{ position: "relative", display: "flex", flex: 1 }}>
+      <svg width="740" height="546" viewBox="0 0 740 546" style={{ position: "absolute", left: 0, top: 0 }}>
+        <ellipse cx="372" cy="468" rx="270" ry="40" fill={C.ink} fillOpacity=".17" />
+        <g transform="rotate(-13 370 360)">
+          {leg("M196 356V218q0-16 16-16h44q16 0 16 16v126")}{leg("M468 344V218q0-16 16-16h44q16 0 16 16v138")}
+          <ellipse cx="370" cy="396" rx="286" ry="86" fill="#3a1509" /><ellipse cx="370" cy="368" rx="286" ry="86" fill="#d39a62" /><ellipse cx="370" cy="368" rx="286" ry="86" fill="none" stroke="#93411f" strokeWidth="11" />
+          <path d="M150 332h440M104 368h532M150 404h440" stroke="#bd8149" strokeWidth="4" />
+          {leg("M150 384V240q0-16 16-16h54q16 0 16 16v150")}{leg("M504 390V240q0-16 16-16h54q16 0 16 16v144")}
+        </g>
+        <path d="M40 330l-34 16M58 408l-34 30M690 214l36-20M700 300l36 4" stroke={C.red} strokeWidth="11" strokeLinecap="round" />
+      </svg>
+      {[[12, 34, 196, -28], [246, -14, 214, 14], [486, 18, 186, 34], [318, 176, 128, -50]].map(([left, top, w, turn], i) => <img key={i} src={pics[i]} width={w} height={w} alt="" style={{ position: "absolute", left, top, transform: `rotate(${turn}deg)` }} />)}
+      <div style={{ position: "absolute", right: 0, bottom: -12, display: "flex", fontSize: 88, lineHeight: 1.1, color: C.red, transform: "rotate(-5deg)" }}>와장창!</div>
     </div>,
   );
 }

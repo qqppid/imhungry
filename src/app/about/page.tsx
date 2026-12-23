@@ -4,6 +4,7 @@ import { MENUS } from "@/data/menus";
 import { SURVEY } from "@/data/survey";
 import { ON_AIR } from "@/lib/air";
 import { AREAS } from "@/lib/areas";
+import { FLIPS, WAIT } from "@/lib/flip";
 import { LAW, TAX_FREE, manwon } from "@/lib/pay";
 import { GR } from "@/lib/plan";
 import { LUCK, WEIGHTS, REST_DAYS } from "@/lib/recommend";
@@ -11,7 +12,7 @@ import { SITE, pageMeta } from "@/lib/site";
 import { MODES } from "@/lib/types";
 import { Out } from "@/components/ui";
 
-export const metadata: Metadata = pageMeta("/about", "서비스 소개", "구내식당 없는 회사의 점심 식단표를 짜는 방법. AI 답변에서 가게와 메뉴와 값을 찾는 법, 뽑기 점수, 이용수칙.", { image: null });
+export const metadata: Metadata = pageMeta("/about", "서비스 소개", "구내식당 없는 회사의 점심 식단표를 짜는 방법. AI 답변에서 가게와 메뉴와 값을 찾는 법, 밥상 엎기 규칙, 뽑기 점수, 이용수칙.", { image: null });
 const RULES = [
   ["답변에서 찾기", "답변 문장에서 가게마다 메뉴 이름, 값, 점심에 쉬는 요일을 찾아요. 적혀 있지 않은 값은 지어내지 않고 “값 모름”으로 남겨요. 메뉴 대신 가게에 “1만~2만 원대”라고만 적혀 있으면 그것을 보여 줘요. AI마다 값이 다르면 여럿이 말한 쪽을, 그래도 갈리면 비싼 쪽을 적어요."],
   ["못 먹는 것 빼기", "못 먹는 것이 든 메뉴, 저녁 메뉴, 그날 점심에 쉬는 가게를 빼요."],
@@ -20,13 +21,21 @@ const RULES = [
 ] as const;
 export default function About() {
   return <><div className="band"><h1>구내식당 없는 회사의<br />점심 식단표</h1>
-    <p className="lead" style={{ marginTop: 14, maxWidth: "40em" }}>아임헝그리에서 동네를 고르면 월요일부터 금요일까지 어디서 무엇을 얼마에 먹을지 식판 한 장에 짜 드려요. 로그인 없이 쓸 수 있고, 가입하면 여러 기기에서 식사 기록을 볼 수 있어요.</p></div>
+    <p className="lead" style={{ marginTop: 14, maxWidth: "40em" }}>아임헝그리에서 동네를 고르면 월요일부터 금요일까지 어디서 무엇을 얼마에 먹을지 식판 한 장에 짜 드려요. 그날 메뉴가 싫은 사람은 휴대폰을 뒤집어 밥상을 엎으면 돼요. 로그인 없이 쓸 수 있고, 가입하면 여러 기기에서 식사 기록을 볼 수 있어요.</p></div>
   <div className="sheet"><div className="doc">
     <section><h2>식단표를 짜는 방법</h2><div>
       <p><Out href="https://www.genrank.com">GenRank.com</Out>은 AI 여섯(ChatGPT, Claude, Gemini, 네이버 AI 브리핑, 네이버 AI탭, 구글 AI 개요)에게 “강남 한식 맛집 추천해 줘” 같은 질문을 매주 하고 답변을 기록하는 곳이에요. 아임헝그리는 동네 {AREAS.length}곳의 한식, 중식, 일식, 양식 답변을 받아 이렇게 써요.</p>
       <ol className="steps">{RULES.map(([name, text]) => <li key={name}><div><h3>{name}</h3><p>{text}</p></div></li>)}</ol>
       <p>새 답변이 나왔는지는 날마다 확인해요. 가게 화면에는 어느 AI가 뭐라고 했는지 문장을 그대로 옮기고, 그 질문의 GenRank.com 페이지를 이어 두었어요.</p>
       <p>식판 아래 “방송 듣기”를 누르면 그날 점심을 구내방송처럼 읽어 줘요. “크게 보기”를 사무실 모니터에 띄워 두면 평일 {ON_AIR}에 종을 치고 읽어요. 목소리는 쓰고 있는 기기에 들어 있는 것이에요.</p></div></section>
+    <section><h2>밥상 엎기</h2><div>
+      <p>여럿이 점심을 정할 때 “그건 싫은데”라고 말하기는 어려워요. 휴대폰을 탁자 가운데 눕혀 두면 오늘 메뉴로 상을 차리고, 싫은 사람이 휴대폰을 뒤집으면 상이 엎어져요. {WAIT}초 동안 아무도 안 엎으면 그 점심으로 정해요.</p>
+      <ul>
+        <li>엎을 기회는 {FLIPS}번이에요. 다음 상은 엎은 것과 되도록 다른 메뉴로 차려요.</li>
+        <li>다 엎으면 막상이 나와요. 남은 가게 가운데 가장 많은 AI가 말한 집이고, 막상은 못 엎어요.</li>
+        <li>휴대폰 기울기는 상이 차려진 동안 기기 안에서만 읽어요. 저장하거나 보내지 않아요. 기울기를 모르는 컴퓨터에서는 단추로 엎어요.</li>
+      </ul>
+      <p className="chips"><Link className="btn red" href="/flip">밥상 엎으러 가기</Link></p></div></section>
     <section><h2>값과 셈</h2><div>
       <p>한 끼 중간값, “다른 동네의 몇 배”, 만 원 이하 목록, 몇 개의 AI가 말했는지 센 수는 아임헝그리가 답변 문장에서 직접 셈한 것이고 GenRank.com의 순위나 점수가 아니에요. “2인 30,000원”이나 “소 19,000원”처럼 한 사람 몫이 아닌 값과, 같은 메뉴 중간값의 두 배(쟁반이나 돌판 요리는 1.4배)가 넘는 값은 셈에서 빼요. AI가 많이 말했다고 더 맛있거나 잘 팔린다는 뜻도 아니에요.</p>
       <p>식대 달력은 동네 중간값, 이번 주 식단, 가장 싼 다섯 집 가운데 고른 값으로 그달 첫 평일부터 하루 한 끼씩 먹는다고 치고 셈해요. 처음 값 {manwon(TAX_FREE)}은 식사를 주지 않는 회사의 식대에 소득세가 붙지 않는 한도예요(<Out href={LAW.url}>{LAW.name}</Out>). AI가 맛집으로 꼽은 가게의 값이라 보통 점심보다 비쌀 수 있어요.</p>

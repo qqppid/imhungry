@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { KINDS, areaName } from "@/lib/areas";
 import type { Board } from "@/lib/board";
 import { addDays, fromKey } from "@/lib/date";
+import { tables } from "@/lib/flip";
 import type { AreaPrice } from "@/lib/found";
 import { ro } from "@/lib/ko";
 import { TAX_FREE, isPay } from "@/lib/pay";
@@ -11,11 +12,14 @@ import { CAPS, CAP_NAME, GR, capTier, cellsOf, dayText, each, firstCap, inCap, l
 import { calendar, sharePath, shareText } from "@/lib/share";
 import { SITE } from "@/lib/site";
 import { AirBar, AirRoom } from "./Air";
+import { FlipIcon } from "./Bap";
+import { FlipGame, FlipRoom, getReady, type Ready } from "./Flip";
 import { Fresh } from "./Fresh";
 import { How } from "./How";
 import { PayBar, PayRoom, type TownPrice } from "./Pay";
-import { readSaved, writeSaved, type Saved } from "./saved";
+import { readSaved, since, writeSaved, type Saved } from "./saved";
 import { Slip } from "./Slip";
+import { closeSound } from "./sound";
 import { useStore } from "./store";
 import { TownDialog } from "./Town";
 import { Paper, Tray, askName } from "./Tray";
@@ -27,7 +31,7 @@ const pathOf = (area: string, monday: string, cells: Cell[]) => (cells.some((c) 
 
 export function Week({ area, board, brands, today: first, price = null, ends = [], mids = {}, news, carte, room, children }: {
   area: string; board: Board | null; brands: Board | null; today: string; /** 이 동네 한 끼 값 */ price?: TownPrice | null; /** 싼 동네부터 늘어놓은 한 끼 값 */ ends?: Pick<AreaPrice, "area" | "mid">[]; /** 메뉴 → [중간값, 셈한 값의 수] */ mids?: Record<string, [number, number]>;
-  /** 타일 벽에 붙이는 동네 소식 */ news?: ReactNode; /** 검은 차림판 */ carte?: ReactNode; /** 같은 식단으로 여는 다른 화면: 점심 방송, 식대 달력 */ room?: "air" | "pay"; children?: ReactNode;
+  /** 타일 벽에 붙이는 동네 소식 */ news?: ReactNode; /** 검은 차림판 */ carte?: ReactNode; /** 같은 식단으로 여는 다른 화면: 점심 방송, 식대 달력, 밥상 엎기 */ room?: "air" | "pay" | "flip"; children?: ReactNode;
 }) {
   const s = useStore();
   const { profile, meals, signals, say } = s;
@@ -62,7 +66,7 @@ export function Week({ area, board, brands, today: first, price = null, ends = [
 
   /** 한 번 손대거나 남에게 보낸 식단은 설정이 바뀌어도 그대로 둔다 */
   const picked = () => Object.fromEntries(cells.flatMap((c) => (c.pick ? [[c.date, c.pick.id]] : [])));
-  const keep = (extra: Record<string, string> = {}) => put({ ...saved, weeks: { ...Object.fromEntries(Object.entries(saved.weeks).filter(([k]) => k.split("|")[1] >= monday)), [seed]: { ...picked(), ...extra } } });
+  const keep = (extra: Record<string, string> = {}, more: Partial<Saved> = {}) => put({ ...saved, weeks: { ...since(monday, saved.weeks), [seed]: { ...picked(), ...extra } }, ...more });
   const swap = (c: Cand) => {
     const before = saved;
     keep({ [cell.date]: c.id }); close();
@@ -80,12 +84,32 @@ export function Week({ area, board, brands, today: first, price = null, ends = [
     s.addRec(cell.date, "점심", menuId); keep();
     say("점심 기록에 넣었어요", { label: "취소", run: () => s.removeMeal(id) });
   };
+  /** 밥상을 차릴 날: 고른 날. 지났거나 쉬는 날이면 그 뒤로 가게가 정해진 첫날, 그것도 없으면 오늘 */
+  const at = [cell, ...cells].find((c) => c.pick && c.date >= today) ?? cells.find((c) => c.date === today) ?? cell, gone = saved.gone?.[seed];
+  const laid = useMemo(() => tables(at.date, cands, want, { first: at.pick, others: cells.flatMap((c) => (c.pick && c.date !== at.date ? [c.pick] : [])), gone, seed }), [at, cands, want, cells, gone, seed]);
+  const [game, setGame] = useState<{ ready: Ready; date: string; list: Cand[] } | null>(null), sound = useRef<GainNode | null>(null);
+  const lay = () => { closeSound(sound.current); const ready = getReady(); sound.current = ready.sound; setGame({ ready, date: at.date, list: laid }); };
+  const clear = () => { closeSound(sound.current); sound.current = null; setGame(null); };
+  useEffect(() => () => closeSound(sound.current), []);
+  /** 정해진 점심을 그날 칸에 넣는다. 쉬는 날 칸에는 넣지 않는다 */
+  const settle = (c: Cand, off: Cand[]) => {
+    if (cells.find((x) => x.date === game?.date)?.off) return null;
+    const before = saved;
+    keep({ [game!.date]: c.id }, { gone: { ...since(monday, saved.gone), [seed]: [...new Set([...(gone ?? []), ...off.map((x) => x.id)])] } });
+    return () => put(before);
+  };
   const no = profile.allergies.length + profile.dislikes.length, soon = monday > today, url = SITE.url + pathOf(area, monday, cells);
-  const fresh = <Fresh area={area} name={name} board={board} today={s.today} brands={cands.length > 0} pay={room === "pay"} />;
+  const fresh = <Fresh area={area} name={name} board={board} today={s.today} brands={cands.length > 0} room={room} />;
 
   const head = (what: string) => <h1><button type="button" className="town" onClick={() => setOpen("town")} aria-label={`${name}, 동네 바꾸기`}>{name}<ChevronDown aria-hidden /></button>{" "}<span>{what}</span></h1>;
   const office = <Office value={saved.office ?? ""} onChange={(v) => put({ ...saved, office: v || undefined })} />;
 
+  const table = game && <FlipGame key={game.ready.at} {...game} area={area} next={cells.find((c) => c.pick && c.date > game.date)} url={url} home={room === "flip" ? `/area/${area}` : undefined} onSet={settle} onAgain={lay} onClose={clear} />;
+
+  if (room === "flip") return <>
+    <FlipRoom area={area} date={at.date} list={laid} own={!!at.pick} title={head("밥상 엎기")} fresh={fresh} onStart={lay} />
+    {table}{open === "town" && <TownDialog now={area} to="/flip" onClose={close} />}
+  </>;
   if (room === "air") return <AirRoom area={area} cells={cells} today={today} url={url} fresh={fresh} />;
   if (room === "pay") return <>
     <PayRoom area={area} cells={cells} cands={mine} want={want} board={board} price={price} ends={ends} today={today} pay={pay} onPay={setPay} office={saved.office} officeForm={office} title={head("식대 달력")} fresh={fresh}
@@ -96,10 +120,11 @@ export function Week({ area, board, brands, today: first, price = null, ends = [
     <>
       <section className="lunch">
         {head("점심 식단표")}
-        <p className="lead">구내식당 없는 회사의 {soon ? "다음 주" : "이번 주"} 점심이에요. AI 여섯이 답한 가게와 값으로 매주 새로 짜요.</p>
+        <p className="lead">AI 여섯의 답변으로 짠 {soon ? "다음 주" : "이번 주"} 점심이에요. 싫으면 휴대폰을 뒤집어 밥상을 엎으세요.</p>
         {fresh}
         <div className="serve">
-          <Tray cells={cells} today={today} value={cell.date} onPick={show} />
+          <Tray cells={cells} today={today} value={cell.date} onPick={show} spoon={
+            <a className="spoon" href={`/area/${area}/flip`} onClick={(e) => { if (!laid.length || e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); lay(); }}><FlipIcon size={30} /><span>밥상 엎기</span></a>} />
           <div className="wants">
             <label className="want"><span className="sr">한 끼 값</span><select value={String(cap)} onChange={(e) => setCap(e.target.value === "null" ? null : Number(e.target.value))}>{CAPS.map((c) => <option key={String(c)} value={String(c)}>{CAP_NAME(c)}</option>)}</select><ChevronDown size={17} aria-hidden /></label>
             <button type="button" className="want" aria-haspopup="dialog" onClick={() => setOpen("want")}>{no ? `못 먹는 것 ${no}개 뺌` : "못 먹는 것 고르기"}</button>
@@ -126,6 +151,7 @@ export function Week({ area, board, brands, today: first, price = null, ends = [
         <How area={area} board={board} cells={cells} skip={cell.date} found={mine} />
         {children}
       </div>
+      {table}
       {open === "town" && <TownDialog now={area} onClose={close} />}
       {open === "want" && <WantDialog onClose={close} />}
       {open === "swap" && <SwapDialog cell={cell} list={rankFor(cell.date, cands, { ...want, cap: null }, cells.flatMap((c) => (c.pick && c.date !== cell.date ? [c.pick] : [])), `${seed}|swap`).filter((c) => c.id !== cell.pick?.id)} cap={cap} onPick={swap} onClose={close} />}
@@ -157,7 +183,7 @@ function SwapDialog({ cell, list, cap, onPick, onClose }: { cell: Cell; list: Ca
         </div>
         <ul className="swap">{shown.slice(0, 40).map((c) => (
           <li key={c.id}><button type="button" onClick={() => onPick(c)}><Food id={c.menu.id} size={60} /><span><strong>{c.dish.name}</strong>{c.shop.name} · AI {c.ais.length}개</span><b className="num">{noteOf(c)}</b></button></li>))}</ul>
-        <p className="src">출처 GenRank.com {[...new Map(list.map((c) => [c.ask.slug, c])).values()].map((c, i) => <span key={c.ask.slug}>{i > 0 && " · "}<Out href={GR.question(c.ask.slug)}>{askName(c.area, c.ask)} 질문</Out></span>)} · {dayText(list[0].ask.week)} 주 측정</p>
+        <p className="src">출처 {[...new Map(list.map((c) => [c.ask.slug, c])).values()].map((c, i) => <span key={c.ask.slug}>{i > 0 && " · "}<Out href={GR.question(c.ask.slug)}>{i === 0 && "GenRank.com "}{askName(c.area, c.ask)} 질문</Out></span>)} · {dayText(list[0].ask.week)} 주 측정</p>
       </> : <p className="mute">이 날 바꿀 수 있는 다른 메뉴가 없어요. 한 끼 값을 올리거나 못 먹는 것을 줄여 보세요.</p>}
     </Dialog>
   );
