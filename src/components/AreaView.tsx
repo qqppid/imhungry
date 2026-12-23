@@ -20,11 +20,11 @@ export async function areaMeta(area: string): Promise<Metadata> {
 
 export async function AreaView({ area }: { area: string }) {
   const [{ board, brands }, found, mids] = await Promise.all([loadArea(area), loadFound(), loadMids()]);
-  const before = board && (await loadBoards(area, addDays(board.week, -1), 1))[0], price = new Map(found?.prices.map((p) => [p.area, p.mid]));
+  const before = board && (await loadBoards(area, addDays(board.week, -1), 1))[0], price = new Map(found?.prices.map((p) => [p.area, p.mid])), here = found?.prices.find((p) => p.area === area);
   const near = AREAS.filter((a) => a.group === AREA_BY_SLUG.get(area)!.group && a.slug !== area);
   return (
-    <Week key={area} area={area} board={board} brands={brands} today={seoulToday()} mid={price.get(area) ?? null} mids={mids}
-      news={board && <News area={area} board={board} facts={newsOf(area, board, before ?? null, found)} />}
+    <Week key={area} area={area} board={board} brands={brands} today={seoulToday()} price={here ? { mid: here.mid, n: here.n } : null} mids={mids}
+      news={board && <News area={area} board={board} facts={newsOf(area, board, before ?? null, found, seoulToday())} />}
       carte={board && <Carte area={area} board={board} />}>
       <section className="block">
         <h2>가까운 동네 식단표</h2>

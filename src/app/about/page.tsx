@@ -4,6 +4,7 @@ import { MENUS } from "@/data/menus";
 import { SURVEY } from "@/data/survey";
 import { ON_AIR } from "@/lib/air";
 import { AREAS } from "@/lib/areas";
+import { LAW, TAX_FREE, manwon } from "@/lib/pay";
 import { GR } from "@/lib/plan";
 import { LUCK, WEIGHTS, REST_DAYS } from "@/lib/recommend";
 import { SITE, pageMeta } from "@/lib/site";
@@ -28,8 +29,9 @@ export default function About() {
       <p>식판 아래 “방송 듣기”를 누르면 그날 점심을 구내방송처럼 읽어 줘요. “크게 보기”를 사무실 모니터에 띄워 두면 평일 {ON_AIR}에 종을 치고 읽어요. 목소리는 쓰고 있는 기기에 들어 있는 것이에요.</p></div></section>
     <section><h2>값과 셈</h2><div>
       <p>한 끼 중간값, “다른 동네의 몇 배”, 만 원 이하 목록, 몇 개의 AI가 말했는지 센 수는 아임헝그리가 답변 문장에서 직접 셈한 것이고 GenRank.com의 순위나 점수가 아니에요. “2인 30,000원”이나 “소 19,000원”처럼 한 사람 몫이 아닌 값과, 같은 메뉴 중간값의 두 배(쟁반이나 돌판 요리는 1.4배)가 넘는 값은 셈에서 빼요. AI가 많이 말했다고 더 맛있거나 잘 팔린다는 뜻도 아니에요.</p>
-      <p>전국 점심 소식에서 짜장면 값과 견준 국가 조사는 한국소비자원 <Out href={SURVEY.url}>참가격 외식비</Out>에 실린 국가데이터처의 시·도별 평균({SURVEY.month})이에요.</p>
-      <p><Link className="btn" href="/towns">전국 점심값 지도 보기</Link></p></div></section>
+      <p>식대 달력은 동네 중간값, 이번 주 식단, 가장 싼 다섯 집 가운데 고른 값으로 그달 첫 평일부터 하루 한 끼씩 먹는다고 치고 셈해요. 처음 값 {manwon(TAX_FREE)}은 식사를 주지 않는 회사의 식대에 소득세가 붙지 않는 한도예요(<Out href={LAW.url}>{LAW.name}</Out>). AI가 맛집으로 꼽은 가게의 값이라 보통 점심보다 비쌀 수 있어요.</p>
+      <p>전국 점심 소식과 식대 달력에서 견준 국가 조사는 한국소비자원 <Out href={SURVEY.url}>참가격 외식비</Out>에 실린 국가데이터처의 시·도별 평균({SURVEY.month})이에요.</p>
+      <p className="chips"><Link className="btn" href="/pay">식대 바닥나는 날 보기</Link><Link className="btn" href="/towns">전국 점심값 지도 보기</Link></p></div></section>
     <section><h2>뽑기 점수</h2><div>
       <ul>
         <li>메뉴 {MENUS.length}개 중 알레르기, 못 먹는 음식, 어제와 오늘 먹은 메뉴를 제외해요. 모든 모드에 똑같이 적용돼요.</li>

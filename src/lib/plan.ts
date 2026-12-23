@@ -165,9 +165,9 @@ export const cellsOf = (days: Day[], spare: Menu[] = [], none = ["고를 메뉴 
   return spare[i] ? { ...at, title: spare[i].name, note: "가게 미정", menu: spare[i] } : { ...at, title: none[0], note: none[1], menu: null };
 });
 
-/** 값을 아는 날만 더한 한 주 점심값. days는 더한 날, open은 가게를 고른 날. 하루이틀만 알면 한 주 값이라고 하지 않는다(enough) */
+/** 값을 아는 날만 더한 한 주 점심값. 전골처럼 몇 사람 몫인지 모르는 값은 뺀다. days는 더한 날, open은 가게를 고른 날. 하루이틀만 알면 한 주 값이라고 하지 않는다(enough) */
 export function bill(cells: Pick<Cell, "pick">[]) {
-  const paid = cells.flatMap((c) => { const n = c.pick && each(c.pick.dish); return n ? [n] : []; }), sum = paid.reduce((a, b) => a + b, 0);
+  const paid = cells.flatMap((c) => { const n = c.pick && (!c.pick.shared || c.pick.dish.per) && each(c.pick.dish); return n ? [n] : []; }), sum = paid.reduce((a, b) => a + b, 0);
   const days = paid.length, open = cells.filter((c) => c.pick).length;
   return { days, open, enough: days > 0 && (days > 2 || days === open), sum, avg: days ? Math.round(sum / days / 100) * 100 : 0 };
 }

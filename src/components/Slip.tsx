@@ -1,6 +1,7 @@
 "use client";
-import { Check } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
+import type { Ref } from "react";
 import { allergyText } from "@/data/dishes";
 import { areaName, kindOf } from "@/lib/areas";
 import { tie } from "@/lib/ko";
@@ -10,14 +11,18 @@ import { Marked } from "./Quote";
 import { Source } from "./Tray";
 
 /** 고른 요일의 식권: 어느 가게의 무엇을 얼마에, 누가 뭐라고 했는지, 이제 무엇을 할지 */
-export function Slip({ area, cell, today, ate, over, usual, onSwap, onAte, onUndo, onWant }: { area: string; cell: Cell; today: string; ate: boolean; over: boolean; /** 이 메뉴의 [중간값, 셈한 값의 수] */ usual?: [number, number]; onSwap: () => void; onAte: () => void; onUndo: () => void; onWant: () => void }) {
-  const p = cell.pick, town = areaName(area);
+export function Slip({ ref, area, cell, days, today, ate, over, usual, onDay, onSwap, onAte, onUndo, onWant }: { ref?: Ref<HTMLElement>; area: string; cell: Cell; /** 이 식판의 닷새 */ days: string[]; today: string; ate: boolean; over: boolean; /** 이 메뉴의 [중간값, 셈한 값의 수] */ usual?: [number, number]; onDay: (date: string) => void; onSwap: () => void; onAte: () => void; onUndo: () => void; onWant: () => void }) {
+  const p = cell.pick, town = areaName(area), at = days.indexOf(cell.date);
   const one = p && each(p.dish), gap = usual && one ? usual[0] - one : 0;
   const what = p?.shop.name ?? cell.menu?.name ?? "점심", q = what.includes(town) ? what : `${town} ${what}`;
   return (
-    <article className="slip" aria-live="polite"><div>
-      {ate && <b className="stamp" aria-hidden="true">완식</b>}
-      <header><b>식권</b><span>{dateText(cell.date)} 점심</span></header>
+    <article className="slip" aria-live="polite" ref={ref}><div>
+      {ate && <b className="stamp" key={cell.date} aria-hidden="true">완식</b>}
+      <header><b>식권</b><div className="turn">
+        <button type="button" aria-label="앞날 식권" disabled={at < 1} onClick={() => onDay(days[at - 1])}><ChevronLeft size={22} aria-hidden /></button>
+        <span>{dateText(cell.date)} 점심</span>
+        <button type="button" aria-label="다음 날 식권" disabled={at === days.length - 1} onClick={() => onDay(days[at + 1])}><ChevronRight size={22} aria-hidden /></button>
+      </div></header>
       <div className="cost"><h2>{cell.title}</h2>{p && <b className="num">{cell.note}</b>}</div>
       {p ? <>
         <p className="where">{p.shop.name}<span> {p.area !== area ? "전국 프랜차이즈" : p.ask.kind && kindOf(p.ask.kind)?.name}{p.dish.fresh && " · 이번 주에 새로 나온 메뉴"}{over && " · 고른 한 끼 값보다 비싸요"}</span></p>

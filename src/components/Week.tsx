@@ -1,17 +1,20 @@
 "use client";
 import { ArrowUpRight, CalendarPlus, ChevronDown, Copy, Dices, Printer, Send } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { KINDS, areaName } from "@/lib/areas";
 import type { Board } from "@/lib/board";
 import { addDays, fromKey } from "@/lib/date";
+import type { AreaPrice } from "@/lib/found";
 import { ro } from "@/lib/ko";
+import { TAX_FREE, isPay } from "@/lib/pay";
 import { CAPS, CAP_NAME, GR, capTier, cellsOf, dayText, each, firstCap, inCap, lunches, noteOf, planMonday, planWeek, rankFor, sameDish, spareWeek, weekText, type Cand, type Cell } from "@/lib/plan";
 import { calendar, sharePath, shareText } from "@/lib/share";
 import { SITE } from "@/lib/site";
 import { AirBar, AirRoom } from "./Air";
-import { Bill } from "./Bill";
 import { Fresh } from "./Fresh";
 import { How } from "./How";
+import { PayBar, PayRoom, type TownPrice } from "./Pay";
+import { readSaved, writeSaved, type Saved } from "./saved";
 import { Slip } from "./Slip";
 import { useStore } from "./store";
 import { TownDialog } from "./Town";
@@ -19,33 +22,25 @@ import { Paper, Tray, askName } from "./Tray";
 import { Dialog, Food, Out, Seg, menuIdOf } from "./ui";
 import { WantDialog } from "./Wants";
 
-const KEY = "ih:week:v1";
-/** 이 브라우저에만 두는 것. weeks는 "동네|월요일" → 날짜별로 고른 메뉴 */
-interface Saved { cap?: number | null; office?: string; weeks: Record<string, Record<string, string>> }
-const read = (): Saved => { try { return { weeks: {}, ...(JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Saved>) }; } catch { return { weeks: {} }; } };
-const write = (s: Saved) => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* 저장이 막힌 브라우저에서는 이번에만 적용된다 */ } };
 /** 지금 보이는 식단을 그대로 여는 주소. 아직 가게가 없으면 동네 주소 */
 const pathOf = (area: string, monday: string, cells: Cell[]) => (cells.some((c) => c.pick) ? sharePath(area, monday, cells) : `/area/${area}`);
-/** 다른 화면(가게, 공유받은 식단표)에서 고른 메뉴를 식단표에 넣는다 */
-export function keepPicks(area: string, monday: string, picks: Record<string, string>) {
-  const s = read(), k = `${area}|${monday}`;
-  write({ ...s, weeks: { ...Object.fromEntries(Object.entries(s.weeks).filter(([x]) => x.split("|")[1] >= monday)), [k]: { ...s.weeks[k], ...picks } } });
-}
 
-export function Week({ area, board, brands, today: first, mid = null, mids = {}, news, carte, air, children }: {
-  area: string; board: Board | null; brands: Board | null; today: string; /** 이 동네 한 끼 중간값 */ mid?: number | null; /** 메뉴 → [중간값, 셈한 값의 수] */ mids?: Record<string, [number, number]>;
-  /** 타일 벽에 붙이는 동네 소식 */ news?: ReactNode; /** 검은 차림판 */ carte?: ReactNode; /** 같은 식단을 사무실 화면에 띄우는 점심 방송으로 */ air?: boolean; children?: ReactNode;
+export function Week({ area, board, brands, today: first, price = null, ends = [], mids = {}, news, carte, room, children }: {
+  area: string; board: Board | null; brands: Board | null; today: string; /** 이 동네 한 끼 값 */ price?: TownPrice | null; /** 싼 동네부터 늘어놓은 한 끼 값 */ ends?: Pick<AreaPrice, "area" | "mid">[]; /** 메뉴 → [중간값, 셈한 값의 수] */ mids?: Record<string, [number, number]>;
+  /** 타일 벽에 붙이는 동네 소식 */ news?: ReactNode; /** 검은 차림판 */ carte?: ReactNode; /** 같은 식단으로 여는 다른 화면: 점심 방송, 식대 달력 */ room?: "air" | "pay"; children?: ReactNode;
 }) {
   const s = useStore();
   const { profile, meals, signals, say } = s;
   const today = s.today || first, monday = planMonday(today), seed = `${area}|${monday}`, name = areaName(area);
   const [saved, setSaved] = useState<Saved>({ weeks: {} });
-  useEffect(() => setSaved(read()), []);
-  const put = (next: Saved) => { setSaved(next); write(next); };
+  useEffect(() => setSaved(readSaved()), []);
+  const put = (next: Saved) => { setSaved(next); writeSaved(next); };
 
   const cands = useMemo(() => lunches([board, brands]), [board, brands]);
+  const mine = useMemo(() => cands.filter((c) => c.area === area), [cands, area]);
   const auto = useMemo(() => firstCap(monday, cands, seed), [monday, cands, seed]);
   const cap = saved.cap === undefined ? auto : saved.cap;
+  const pay = isPay(saved.pay) ? saved.pay : TAX_FREE, setPay = (n: number) => put({ ...saved, pay: n });
   const want = useMemo(() => ({
     allergies: profile.allergies, dislikes: profile.dislikes, cap,
     recent: meals.filter((m) => m.date < monday && m.date >= addDays(monday, -10)).map((m) => menuIdOf(m) ?? ""),
@@ -58,7 +53,12 @@ export function Week({ area, board, brands, today: first, mid = null, mids = {},
   const [sel, setSel] = useState<string | null>(null);
   const [open, setOpen] = useState<"town" | "want" | "swap" | "send" | "cal" | null>(null);
   const cell = cells.find((c) => c.date === sel) ?? cells.find((c) => c.date === today) ?? cells[0];
-  const close = () => setOpen(null);
+  const close = () => setOpen(null), slip = useRef<HTMLElement>(null);
+  /** 식판에서 요일을 누르면 그날 식권이 바뀐다. 휴대폰에서는 식권이 화면 밖에 있어서 그리로 내려간다 */
+  const show = (date: string) => {
+    setSel(date);
+    if (slip.current && slip.current.getBoundingClientRect().top > innerHeight - 180) slip.current.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  };
 
   /** 한 번 손대거나 남에게 보낸 식단은 설정이 바뀌어도 그대로 둔다 */
   const picked = () => Object.fromEntries(cells.flatMap((c) => (c.pick ? [[c.date, c.pick.id]] : [])));
@@ -81,26 +81,34 @@ export function Week({ area, board, brands, today: first, mid = null, mids = {},
     say("점심 기록에 넣었어요", { label: "취소", run: () => s.removeMeal(id) });
   };
   const no = profile.allergies.length + profile.dislikes.length, soon = monday > today, url = SITE.url + pathOf(area, monday, cells);
-  const fresh = <Fresh area={area} name={name} board={board} today={s.today} brands={cands.length > 0} />;
+  const fresh = <Fresh area={area} name={name} board={board} today={s.today} brands={cands.length > 0} pay={room === "pay"} />;
 
-  if (air) return <AirRoom area={area} cells={cells} today={today} url={url} fresh={fresh} />;
+  const head = (what: string) => <h1><button type="button" className="town" onClick={() => setOpen("town")} aria-label={`${name}, 동네 바꾸기`}>{name}<ChevronDown aria-hidden /></button>{" "}<span>{what}</span></h1>;
+  const office = <Office value={saved.office ?? ""} onChange={(v) => put({ ...saved, office: v || undefined })} />;
+
+  if (room === "air") return <AirRoom area={area} cells={cells} today={today} url={url} fresh={fresh} />;
+  if (room === "pay") return <>
+    <PayRoom area={area} cells={cells} cands={mine} want={want} board={board} price={price} ends={ends} today={today} pay={pay} onPay={setPay} office={saved.office} officeForm={office} title={head("식대 달력")} fresh={fresh}
+      onSeat={(picks) => { const before = saved; keep(picks); say("식단표에 넣었어요", { label: "되돌리기", run: () => put(before) }); }} />
+    {open === "town" && <TownDialog now={area} to="/pay" onClose={close} />}
+  </>;
   return (
     <>
       <section className="lunch">
-        <h1><button type="button" className="town" onClick={() => setOpen("town")} aria-label={`${name}, 동네 바꾸기`}>{name}<ChevronDown aria-hidden /></button>{" "}<span>점심 식단표</span></h1>
-        <p className="lead">구내식당 없는 회사의 {soon ? "다음 주" : "이번 주"} 점심이에요. AI 여섯이 답한 {name} 가게와 값으로 월요일마다 새로 짜요.</p>
+        {head("점심 식단표")}
+        <p className="lead">구내식당 없는 회사의 {soon ? "다음 주" : "이번 주"} 점심이에요. AI 여섯이 답한 가게와 값으로 매주 새로 짜요.</p>
         {fresh}
-        <div className="wants">
-          <label className="want"><span className="sr">한 끼 값</span><select value={String(cap)} onChange={(e) => setCap(e.target.value === "null" ? null : Number(e.target.value))}>{CAPS.map((c) => <option key={String(c)} value={String(c)}>{CAP_NAME(c)}</option>)}</select><ChevronDown size={17} aria-hidden /></label>
-          <button type="button" className="want" aria-haspopup="dialog" onClick={() => setOpen("want")}>{no ? `못 먹는 것 ${no}개 뺌` : "못 먹는 것 고르기"}</button>
-        </div>
         <div className="serve">
-          <Tray cells={cells} today={today} value={cell.date} onPick={setSel} />
-          <AirBar area={area} cells={cells} today={today} onDay={setSel} />
-          <Bill cells={cells} town={name} mid={mid} next={addDays(monday, 7)} />
+          <Tray cells={cells} today={today} value={cell.date} onPick={show} />
+          <div className="wants">
+            <label className="want"><span className="sr">한 끼 값</span><select value={String(cap)} onChange={(e) => setCap(e.target.value === "null" ? null : Number(e.target.value))}>{CAPS.map((c) => <option key={String(c)} value={String(c)}>{CAP_NAME(c)}</option>)}</select><ChevronDown size={17} aria-hidden /></label>
+            <button type="button" className="want" aria-haspopup="dialog" onClick={() => setOpen("want")}>{no ? `못 먹는 것 ${no}개 뺌` : "못 먹는 것 고르기"}</button>
+          </div>
+          <PayBar area={area} cells={cells} mid={price?.mid ?? null} today={today} pay={pay} onPay={setPay} />
         </div>
-        <Slip key={`${cell.date}${cell.title}`} area={area} cell={cell} today={today} ate={!!eaten} over={!!cell.pick && !inCap(cell.pick, cap)} usual={cell.pick && sameDish(cell.pick.dish.name, cell.pick.menu) ? mids[cell.pick.menu.id] : undefined} onSwap={() => setOpen("swap")} onAte={ate} onUndo={() => eaten && s.removeMeal(eaten.id)} onWant={() => setOpen("want")} />
+        <Slip ref={slip} area={area} cell={cell} days={cells.map((c) => c.date)} today={today} onDay={setSel} ate={!!eaten} over={!!cell.pick && !inCap(cell.pick, cap)} usual={cell.pick && sameDish(cell.pick.dish.name, cell.pick.menu) ? mids[cell.pick.menu.id] : undefined} onSwap={() => setOpen("swap")} onAte={ate} onUndo={() => eaten && s.removeMeal(eaten.id)} onWant={() => setOpen("want")} />
         <button type="button" className="go" onClick={() => setOpen("send")}>팀 채팅에 보내기</button>
+        <AirBar area={area} cells={cells} today={today} onDay={setSel} />
       </section>
       <div className="sheet wall stack">
         {news}
@@ -109,13 +117,13 @@ export function Week({ area, board, brands, today: first, mid = null, mids = {},
           <div className="chips">
             <button type="button" className="btn" onClick={() => setOpen("cal")}><CalendarPlus size={20} aria-hidden />캘린더에 넣기</button>
             <button type="button" className="btn" onClick={() => { keep(); setTimeout(() => print(), 60); }}><Printer size={20} aria-hidden />인쇄하기</button>
-            <Office value={saved.office ?? ""} onChange={(office) => put({ ...saved, office: office || undefined })} />
+            {office}
           </div>
         </section>
       </div>
       {carte}
       <div className="sheet plain stack">
-        <How area={area} board={board} cells={cells} skip={cell.date} found={cands.filter((c) => c.area === area)} />
+        <How area={area} board={board} cells={cells} skip={cell.date} found={mine} />
         {children}
       </div>
       {open === "town" && <TownDialog now={area} onClose={close} />}

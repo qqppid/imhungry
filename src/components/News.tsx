@@ -1,10 +1,12 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { menuName } from "@/data/menus";
+import { SURVEY, surveyOf } from "@/data/survey";
 import { areaName, kindOf } from "@/lib/areas";
 import type { Ask, Board } from "@/lib/board";
 import { COUNT, eun, ida } from "@/lib/ko";
 import { standing, type News as Facts } from "@/lib/news";
+import { nearFood } from "@/lib/pay";
 import { GR, dayText, priceText, won } from "@/lib/plan";
 import { Bowls } from "./Bowls";
 import { askOf, shopPath } from "./Prices";
@@ -19,6 +21,7 @@ const Shop = ({ slug, children }: { slug: string; children: ReactNode }) => <Lin
 export function News({ area, board, facts }: { area: string; board: Board; facts: Facts }) {
   const name = areaName(area), { price, sign, agree, cheap, change, nation } = facts, here = price.at >= 0 ? price.list[price.at] : null, rank = here && standing(price.list, price.at), week = `${dayText(board.week)} 주`;
   const askAt = (i: number) => board.asks[i];
+  const survey = surveyOf(area), near = here && survey ? nearFood(here.mid, survey) : null;
   const asks = <Refs asks={board.asks} />;
   const when = <>{"\u00a0· "}<span className="nb">{week} 측정</span></>; // 가운뎃점이 줄 앞에 오지 않게 앞말에 붙인다
   return (
@@ -28,13 +31,13 @@ export function News({ area, board, facts }: { area: string; board: Board; facts
         <article className="big">
           {here ? <>
             <h3><span>한 끼 {won(here.mid)}.</span> <span>{rank!.head.replace(" 번째", "\u00a0번째")}</span></h3>
-            <p>{name} 답변에 적힌 점심값 {here.n}개를 줄 세웠을 때 한가운데 값이에요. 더 싼 동네가 {rank!.down}곳, 더 비싼 동네가 {rank!.up}곳이에요.{!cheap.length && <> 가장 싼 것은 <Shop slug={here.low.shop}>{here.low.name}</Shop>의 {here.low.dish} {priceText(here.low)}이에요.</>}</p>
+            <p>{name} 답변에 적힌 점심값 {here.n}개를 줄 세웠을 때 한가운데 값이에요.{near && <> 국가가 조사한 {survey!.place} {near.name} 평균(<span className="num">{won(near.won)}</span>){near.gap ? `보다 ${won(Math.abs(near.gap))} ${near.gap > 0 ? "비싸요" : "싸요"}` : "과 비슷해요"}.</>} {!rank!.down ? "더 싼 동네는 없어요." : !rank!.up ? "더 비싼 동네는 없어요." : `더 싼 동네가 ${rank!.down}곳, 더 비싼 동네가 ${rank!.up}곳이에요.`}{!cheap.length && <> 가장 싼 것은 <Shop slug={here.low.shop}>{here.low.name}</Shop>의 {here.low.dish} {priceText(here.low)}이에요.</>}</p>
           </> : price.list.length > 0 && <>
             <h3>다른 동네는 한 끼 {won(price.list[0].mid)}부터 {won(price.list.at(-1)!.mid)}까지</h3>
             <p>{eun(name)} 값이 적힌 점심이 다섯 개가 안 돼서 한 끼 값을 셈하지 않았어요.</p>
           </>}
           {price.list.length > 0 && <><Bowls list={price.list.map((p) => ({ key: p.area, name: areaName(p.area), price: p.mid }))} mine={area} what="동네" counter="곳" />
-            <p className="src">{asks}{when}</p>
+            <p className="src">{asks}{when}{near && <>{"\u00a0· "}<span className="nb"><Out href={SURVEY.url}>참가격 외식비</Out> {SURVEY.month}</span></>}</p>
             <p><Link className="btn small" href="/towns">동네끼리 견줘 보기</Link></p></>}
         </article>
         {change && (change.moved.length > 0 || change.shops.length > 0) && <article>
@@ -44,7 +47,7 @@ export function News({ area, board, facts }: { area: string; board: Board; facts
           <p className="src">{asks}{"\u00a0· "}<span className="nb">{dayText(change.week)} 주와</span> <span className="nb">{week} 측정</span></p>
         </article>}
         {sign && <article className="with">
-          <Food id={sign.menu} size={150} />
+          <Food id={sign.menu} size={150} eager />
           <div><h3>유독 {menuName(sign.menu)}</h3>
             <p>가게 {sign.shops}곳에서 나왔어요. 가게 수로 견주면 다른 동네의 {sign.times}배예요. <Link href={`/menu/${sign.menu}`} prefetch={false}>{menuName(sign.menu)} 값 보기</Link></p>
             <p className="src"><Shop slug={sign.ref.shop}>{sign.ref.name}</Shop> 등 · <Ref ask={askOf(sign.ref)} />{when}</p></div>
@@ -62,7 +65,7 @@ export function News({ area, board, facts }: { area: string; board: Board; facts
           <p className="src">{cheap.length ? <Refs asks={cheap.slice(0, 3).map((c) => askAt(c.shop.ask))} /> : asks}{when}</p>
         </article>
       </div>
-      {nation.length > 0 && <div className="nation"><h3>전국 소식</h3><ul>{nation.map((h) => <li key={h.to}><Link href={`/towns#${h.to}`} prefetch={false}>{h.text}</Link></li>)}</ul></div>}
+      {nation.length > 0 && <div className="nation"><h3>전국 소식</h3><ul>{nation.map((h) => <li key={h.to}><Link href={h.to} prefetch={false}>{h.text}</Link></li>)}</ul></div>}
     </section>
   );
 }

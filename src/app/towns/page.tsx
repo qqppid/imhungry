@@ -63,6 +63,7 @@ function Facts({ f }: { f: Found }) {
         <MyTown prices={prices.map(({ area, mid }) => ({ area, mid }))} />
         <div className="ends"><Ends name="싼 동네" list={prices.slice(0, 5)} /><Ends name="비싼 동네" list={prices.slice(-5).reverse()} /></div>
         <Bowls list={prices.map((p) => ({ key: p.area, name: areaName(p.area), price: p.mid }))} what="동네" counter="곳" />
+        <p><Link className="btn dark" href="/pay">동네마다 식대가 바닥나는 날</Link></p>
         <p>중간값이 가장 낮은 {areaName(lo.area)}에서 제일 싼 한 끼는 <Link href={shopPath(lo.low.shop)} prefetch={false}>{lo.low.name}</Link>의 {lo.low.dish}, {won(lo.low.price)}이에요.</p>
         <p className="src">출처 GenRank.com <Ask r={lo.low} />, <Ask r={hi!.low} /> 등 동네 맛집 질문 {f.asks}개 · {week}</p>
       </section>

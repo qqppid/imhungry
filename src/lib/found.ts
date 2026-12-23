@@ -16,7 +16,7 @@ export interface Ref {
   /** 저녁에만 먹을 수 있는 메뉴 */
   night?: boolean;
 }
-export interface AreaPrice { area: string; /** 값이 나온 점심 메뉴 수 */ n: number; mid: number; low: Ref; /** 만 원 이하 메뉴 수 */ ten: number }
+export interface AreaPrice { area: string; /** 값이 나온 점심 메뉴 수 */ n: number; mid: number; low: Ref; /** 만 원 이하 메뉴 수 */ ten: number; /** 가장 싼 다섯 집의 평균. 다섯 집이 안 되거나 중간값보다 싸지 않으면 null */ five: number | null }
 export interface Signature { area: string; menu: string; shops: number; /** 이 메뉴가 나온 가게가 이 동네에서 차지하는 비율 ÷ 전체 비율 */ times: number; ref: Ref }
 export interface Gap { menu: string; n: number; mid: number; low: Ref; high: Ref }
 /** AI가 적은 짜장면 값을 국가 조사 평균과 맞춰 본 것 */
@@ -54,7 +54,7 @@ export interface Found {
   rest: { shops: number; by: number[] };
 }
 /** 셈하는 방법을 고치면 올린다. 저장해 둔 답변으로 다시 셈하고, GenRank는 부르지 않는다. */
-export const SUMS = 3;
+export const SUMS = 4;
 /** 업종 하나를 동네끼리 견준 것 */
 export interface KindFound { kind: Kind; week: string; rows: { area: string; ask: string; week: string; shops: number; mid: number | null; best: Ref }[] }
 export interface MenuFound { menu: string; week: string; shops: number; areas: number; mid: number | null; /** 중간값을 셈한 값의 수 */ n: number; /** 그 값들. 싼 것부터 */ all: number[]; refs: Ref[]; /** 값 없이 나온 곳 */ more: Omit<Ref, "price">[] }
@@ -80,6 +80,15 @@ const toRef = (b: Board, s: Shop, d: Dish): Ref => {
 };
 /** 점심 한 끼 값으로 볼 수 있는 메뉴. 두 사람 몫이나 100g 값, 폭이 넓은 값은 뺀다. */
 export const isLunchPrice = (d: Dish, s: Shop) => !!d.menu && !!d.price && !d.per && (d.upto ?? 0) <= d.price * 1.3 && d.price >= 3000 && d.price <= 60000 && !atNight(d, s) && d.when !== "side" && !SHARED.has(d.menu);
+
+/** 가장 싼 점심을 가게마다 하나씩, 다섯 집. 곁들임으로도 파는 메뉴는 빼고, 다섯 집이 안 되면 빈 목록 */
+export function cheapFive<T extends { d: Dish; s: Shop }>(lunch: T[]): T[] {
+  const seen = new Set<string>(), cost = (x: T) => x.d.upto ?? x.d.price!;
+  const out = lunch.filter((x) => !LIGHT.has(x.d.menu!)).sort((a, b) => cost(a) - cost(b) || b.d.ais.length - a.d.ais.length || a.d.id.localeCompare(b.d.id)).filter((x) => !seen.has(x.s.slug) && seen.add(x.s.slug)).slice(0, 5);
+  return out.length < 5 ? [] : out;
+}
+/** 다섯 집 값의 평균. 100원 단위 */
+export const fiveMean = (five: { d: Dish }[]) => (five.length ? Math.round(five.reduce((n, x) => n + (x.d.upto ?? x.d.price!), 0) / five.length / 100) * 100 : null);
 
 /** 간짜장이나 쟁반짜장이 아닌 그냥 짜장면. 국가 조사가 재는 것과 같은 한 그릇이다. */
 const PLAIN_JAJANG = /^(?:옛날|수제|손|수타)?[짜자]장면?$/;
@@ -112,8 +121,8 @@ export function buildFound(boards: Board[]): { found: Found; menus: MenuFound[];
   const prices = local.map((b): AreaPrice | null => {
     const mine = lunch.filter((x) => x.b === b).sort((x, y) => x.d.price! - y.d.price! || y.d.ais.length - x.d.ais.length);
     if (mine.length < 5) return null; // 다섯 개도 안 되면 동네 값이라고 부르기 어렵다
-    const first = mine.find((x) => !LIGHT.has(x.d.menu!)) ?? mine[0];
-    return { area: b.area, n: mine.length, mid: median(mine.map((x) => x.d.price!)), low: toRef(b, first.s, first.d), ten: mine.filter((x) => x.d.price! <= 10000).length };
+    const first = mine.find((x) => !LIGHT.has(x.d.menu!)) ?? mine[0], mid = median(mine.map((x) => x.d.price!)), five = fiveMean(cheapFive(mine));
+    return { area: b.area, n: mine.length, mid, low: toRef(b, first.s, first.d), ten: mine.filter((x) => x.d.price! <= 10000).length, five: five && five < mid ? five : null };
   }).filter((x): x is AreaPrice => !!x).sort((a, b) => a.mid - b.mid || b.n - a.n);
 
   // 가게 비율로 견줘서, 그 동네에서 유독 자주 나온 메뉴를 찾는다

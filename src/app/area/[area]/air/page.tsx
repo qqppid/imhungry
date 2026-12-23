@@ -21,5 +21,5 @@ export default async function Page({ params }: Props) {
   const { area } = await params;
   if (!AREA_BY_SLUG.has(area)) notFound();
   const { board, brands } = await loadArea(area);
-  return <Week key={area} area={area} board={board} brands={brands} today={seoulToday()} air />;
+  return <Week key={area} area={area} board={board} brands={brands} today={seoulToday()} room="air" />;
 }

@@ -25,7 +25,7 @@ const clock = (d: Date) => `${d.getDate() === new Date().getDate() ? "" : "내�
 /** 이 식단을 짠 답변: GenRank의 어느 질문이고 언제 쟀는지, 다음 답변은 언제 나오는지 */
 function From({ name, board, next }: { name: string; board: Board; next: boolean }) {
   return (
-    <p className="src from">출처 {board.asks.map((a, i) => <span key={a.slug}>{i > 0 && ", "}<Out href={GR.question(a.slug)}>{i ? "" : `GenRank.com ${name} `}{kindOf(a.kind ?? "")?.name ?? "맛집"} 질문</Out></span>)}{"\u00a0· "}
+    <p className="src from">출처 {board.asks.map((a, i) => <span key={a.slug}>{i > 0 && ", "}<Out href={GR.question(a.slug)}>{i ? "" : `GenRank.com ${name} `}{kindOf(a.kind ?? "")?.name ?? "맛집"}</Out></span>)} 질문{"\u00a0· "}
       <span className="nb">{dayText(board.week)} 주 측정</span>{next && <>{"\u00a0· "}<span className="nb">다음 답변은 {dayText(addDays(board.week, 7))}</span></>}</p>
   );
 }
@@ -34,7 +34,7 @@ function From({ name, board, next }: { name: string; board: Board; next: boolean
  * 출처와 측정 주는 늘 보이고, 답변이 없거나 지난주 것이면 서버에 새로 받아 달라고 한 뒤 무슨 일이 벌어지는지 알려 준다.
  * 비었는지, 늦는지, 한도를 다 썼는지, 오류인지 까닭을 나눠 말하고 언제 다시 받을 수 있는지 적는다.
  */
-export function Fresh({ area, name, board, today, brands }: { area: string; name: string; board: Board | null; today: string; /** 동네 답변 대신 프랜차이즈로 채웠는지 */ brands: boolean }) {
+export function Fresh({ area, name, board, today, brands, pay }: { area: string; name: string; board: Board | null; today: string; /** 동네 답변 대신 프랜차이즈로 채웠는지 */ brands: boolean; /** 식대 달력에서는 식단 대신 값 얘기를 한다 */ pay?: boolean }) {
   const week = board?.week ?? null;
   const router = useRouter(), [drawing, draw] = useTransition();
   const [state, setState] = useState<"idle" | "asking" | "failed" | "later">("idle");
@@ -73,7 +73,7 @@ export function Fresh({ area, name, board, today, brands }: { area: string; name
   }, [old, week, area]);
   const from = board && <From name={name} board={board} next={!old} />;
   if (!old || state === "idle") return from;
-  const now = week ? `지금 식단은 ${dayText(week)} 주`.replace(/(\d+월) (\d+일) /, "$1\u00a0$2\u00a0") + " 답변으로 짰어요." : brands ? "그동안은 어디에나 있는 프랜차이즈로 채워 뒀어요." : "그동안은 가게 없이 메뉴만 골라 뒀어요.";
+  const now = week ? `지금 ${pay ? "값은" : "식단은"} ${dayText(week)} 주`.replace(/(\d+월) (\d+일) /, "$1\u00a0$2\u00a0") + ` 답변으로 ${pay ? "셈했어요" : "짰어요"}.` : pay ? "" : brands ? "그동안은 어디에나 있는 프랜차이즈로 채워 뒀어요." : "그동안은 가게 없이 메뉴만 골라 뒀어요.";
   return <>
     {from}
     <p className="fresh" role="status">

@@ -6,7 +6,8 @@ import { planMonday } from "@/lib/plan";
 import { holiday } from "@/lib/holidays";
 import { useStore } from "./store";
 import { Dialog } from "./ui";
-import { keepPicks, weekDays } from "./Week";
+import { keepPicks } from "./saved";
+import { weekDays } from "./Week";
 
 /** 가게에서 본 메뉴를 그 동네 식단표의 원하는 요일에 넣는다 */
 export function PutIn({ area, id, dish, closed = [] }: { area: string; id: string; dish: string; /** 점심에 쉬는 평일 */ closed?: number[] }) {

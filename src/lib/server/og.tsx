@@ -3,13 +3,17 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { MENU_BY_ID } from "@/data/menus";
-import { TILES } from "@/lib/areas";
+import { TILES, areaName } from "@/lib/areas";
 import { priceStep } from "@/lib/found";
+import { holiday } from "@/lib/holidays";
+import { lasts, runOut, weeksOf, workdays } from "@/lib/pay";
 import type { Cell } from "@/lib/plan";
 
 /** 링크를 채팅방에 붙였을 때 뜨는 그림. 화면의 식판과 차림표를 그대로 옮긴다. */
 export const size = { width: 1200, height: 630 };
 const C = { y: "#ffcf33", ink: "#231a12", red: "#d4321c", mute: "#6b5a45", s0: "#f8f8f5", s1: "#e4e5e1", s2: "#cfd1cc", s3: "#a8aba5", s4: "#74776f" };
+/** 동네 값이 비쌀수록 짙은 타일 색. 화면의 .p0~.p4와 같다 */
+const PAINT = ["#fff0b8", "#ffd95c", "#ffb347", "#f0803c", "#cb2f1a"];
 const read = (path: string) => readFile(join(/* turbopackIgnore: true */ process.cwd(), path));
 
 let ready: Promise<Buffer[]> | undefined;
@@ -106,12 +110,50 @@ export async function listImage({ town, lines, note, rows, menu }: { town?: stri
 
 /** 동네별 화면의 타일 지도 */
 export async function mapImage({ lines, note, mids }: { lines: string[]; note: string; mids: Map<string, number> }) {
-  const paint = ["#fff0b8", "#ffd95c", "#ffb347", "#f0803c", "#cb2f1a"], w = 98, h = 40;
+  const w = 98, h = 40;
   return page(
     <Side key="side" lines={lines} note={note} />,
     <div key="map" style={{ position: "relative", display: "flex", flex: 1, background: "#fdfdfa", border: `4px solid ${C.ink}` }}>
       {TILES.map((t) => { const mid = mids.get(t.slug), step = mid ? priceStep(mid) : -1; return (
-        <div key={t.slug} style={{ position: "absolute", left: 12 + (t.x - 1) * w, top: 9 + (t.y - 1) * h, width: w - 3, height: h - 3, display: "flex", alignItems: "center", justifyContent: "center", background: paint[step] ?? "#efece2", color: step === 4 ? "#fff" : mid ? C.ink : C.mute, fontFamily: "Body", fontSize: 21 }}>{t.name}</div>); })}
+        <div key={t.slug} style={{ position: "absolute", left: 12 + (t.x - 1) * w, top: 9 + (t.y - 1) * h, width: w - 3, height: h - 3, display: "flex", alignItems: "center", justifyContent: "center", background: PAINT[step] ?? "#efece2", color: step === 4 ? "#fff" : mid ? C.ink : C.mute, fontFamily: "Body", fontSize: 21 }}>{t.name}</div>); })}
+    </div>,
+  );
+}
+
+const WEEKDAYS = ["월", "화", "수", "목", "금"], date = (d: string) => String(Number(d.slice(8)));
+/** 동네 식대 달력: 하루가 식권 한 장. 노란 식권에는 남은 식대를, 바닥나는 날은 빨갛게 */
+export async function payImage({ town, title, note, month, pay, price }: { town: string; title: string; note: string; month: string; pay: number; price: number }) {
+  const days = workdays(month), l = lasts(pay, price, days), weeks = weeksOf(month), h = Math.floor((410 - weeks.length * 9) / weeks.length);
+  const hole = (left: number) => <div key={left} style={{ position: "absolute", left, top: h / 2 - 9, width: 18, height: 18, borderRadius: 9, background: "#fff" }} />;
+  return page(
+    <Side key="side" town={town} lines={["식대", "달력"]} note={note} />,
+    <div key="month" style={{ display: "flex", flexDirection: "column", flex: 1, padding: "16px 22px 0", background: "#fff", border: `4px solid ${C.ink}` }}>
+      <div style={{ display: "flex", fontSize: 50, lineHeight: 1.2 }}>{title}</div>
+      <div style={{ display: "flex", gap: 10, marginBottom: 6 }}>{WEEKDAYS.map((d) => <div key={d} style={{ display: "flex", justifyContent: "center", width: 129, fontSize: 25 }}>{d}</div>)}</div>
+      {weeks.map((w, i) => <div key={i} style={{ display: "flex", gap: 10, marginBottom: 9 }}>{w.map((d, j) => {
+        const n = d ? days.indexOf(d) + 1 : 0, left = pay - price * n, off = d && holiday(d), paid = !!d && !off && left >= 0, end = paid && n === l.times && !l.full;
+        return <div key={j} style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", width: 129, height: h, background: end ? C.red : paid ? C.y : off ? C.s1 : "#fff", color: end ? "#fff" : off ? C.red : paid ? C.ink : C.mute, border: d && !off && !paid ? "2px dashed #b9a684" : "0 solid #fff" }}>
+          <div style={{ display: "flex", fontSize: 30, lineHeight: 1.05 }}>{d ? date(d) : ""}</div>
+          <div style={{ display: "flex", fontFamily: "Body", fontSize: 19, lineHeight: 1.2 }}>{off || (paid ? left.toLocaleString("ko-KR") : "")}</div>
+          {(paid || off) && hole(-9)}{(paid || off) && hole(120)}
+        </div>; })}</div>)}
+    </div>,
+  );
+}
+
+/** 전국 식대 달력: 식대가 바닥나는 날에 동네 타일을 꽂는다. 하루에 몰린 동네가 많으면 타일이 낮아진다 */
+export async function drainImage({ note, month, pay, prices }: { note: string; month: string; pay: number; prices: { area: string; mid: number }[] }) {
+  const weeks = weeksOf(month), { on } = runOut(prices, pay, workdays(month)), rows = weeks.map((w) => Math.max(0, ...w.map((d) => Math.ceil(((d && on.get(d)?.length) || 0) / 2))));
+  const h = Math.min(32, Math.floor((500 - weeks.length * 38) / Math.max(1, rows.reduce((a, b) => a + b, 0))));
+  return page(
+    <Side key="side" lines={["식대", "바닥나는 날"]} note={note} />,
+    <div key="month" style={{ display: "flex", flexDirection: "column", flex: 1, background: "#fff", border: `4px solid ${C.ink}` }}>
+      <div style={{ display: "flex", background: C.y }}>{WEEKDAYS.map((d) => <div key={d} style={{ display: "flex", flex: 1, justifyContent: "center", fontSize: 26, lineHeight: 1.3 }}>{d}</div>)}</div>
+      {weeks.map((w, i) => <div key={i} style={{ display: "flex", flexGrow: 1, height: 38 + rows[i] * h, borderTop: `2px solid ${C.ink}` }}>{w.map((d, j) => (
+        <div key={j} style={{ display: "flex", flexDirection: "column", width: 146, padding: "3px 4px 0 6px", borderLeft: j ? `1px solid ${C.ink}` : "0 solid #fff" }}>
+          <div style={{ display: "flex", fontSize: 27, lineHeight: 1.15, color: d && holiday(d) ? C.red : C.ink }}>{d ? date(d) : ""}</div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 3 }}>{((d && on.get(d)) || []).map((p) => { const step = priceStep(p.mid); return <div key={p.area} style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 65, height: h - 3, background: PAINT[step], color: step === 4 ? "#fff" : C.ink, fontFamily: "Body", fontSize: Math.min(19, Math.round(h * 0.62)) }}>{areaName(p.area)}</div>; })}</div>
+        </div>))}</div>)}
     </div>,
   );
 }
